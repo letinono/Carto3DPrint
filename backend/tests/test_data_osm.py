@@ -149,7 +149,8 @@ def test_repli_miroir(boundary_json, data_json):
         return boundary_json if "map_to_area" not in query else data_json
 
     osm.load_commune("99999", post=post)
-    assert vus[0] == osm.OVERPASS_URLS[0] and vus[1] == osm.OVERPASS_URLS[1]
+    assert vus[0] == osm.OVERPASS_URLS[0]
+    assert osm.OVERPASS_URLS[1] in vus
 
 
 def test_tous_miroirs_en_panne():

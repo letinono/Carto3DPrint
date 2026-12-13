@@ -18,7 +18,10 @@ from .types import CommuneData
 OVERPASS_URLS = [
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 ]
+ESSAIS_PAR_MIROIR = 2
+HEADERS = {"User-Agent": "Cartogen/0.1 (outil open source de cartes 3D)"}
 TIMEOUT = httpx.Timeout(240.0, connect=10.0)
 CACHE_VERSION = 1
 
@@ -64,7 +67,7 @@ out geom;"""
 
 
 def _http_post(url: str, query: str) -> dict:
-    with httpx.Client(timeout=TIMEOUT) as c:
+    with httpx.Client(timeout=TIMEOUT, headers=HEADERS) as c:
         r = c.post(url, data={"data": query})
         r.raise_for_status()
         return r.json()
@@ -77,13 +80,14 @@ def fetch_overpass(
     post = post or _http_post
     erreurs: list[str] = []
     for url in urls or OVERPASS_URLS:
-        try:
-            data = post(url, query)
-            if isinstance(data, dict) and "elements" in data:
-                return data
-            erreurs.append(f"{url} : réponse inattendue")
-        except (httpx.HTTPError, ValueError) as e:
-            erreurs.append(f"{url} : {type(e).__name__}")
+        for _ in range(ESSAIS_PAR_MIROIR):
+            try:
+                data = post(url, query)
+                if isinstance(data, dict) and "elements" in data:
+                    return data
+                erreurs.append(f"{url} : réponse inattendue")
+            except (httpx.HTTPError, ValueError) as e:
+                erreurs.append(f"{url} : {type(e).__name__}")
     raise DataError("Overpass indisponible (" + " ; ".join(erreurs) + ").")
 
 

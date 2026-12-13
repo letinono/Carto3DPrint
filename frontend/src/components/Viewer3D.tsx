@@ -65,7 +65,7 @@ export function Viewer3D() {
   const result = useStore((s) => s.generation.result);
   const status = useStore((s) => s.generation.status);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [zUp, setZUp] = useState(true);
+  const [zUp, setZUp] = useState(false);
 
   useEffect(() => setHidden(new Set()), [result?.job_id]);
 

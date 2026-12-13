@@ -45,6 +45,11 @@ class GeometryError(RuntimeError):
 def cross_section(geom: BaseGeometry | None) -> CrossSection:
     """CrossSection manifold3d depuis un polygone shapely (extérieurs CCW, trous CW)."""
     contours = []
+    if geom is not None and not geom.is_empty:
+        # Sépare de 4 µm les polygones qui ne se touchent qu'en un point : sinon le solide a des
+        # sommets doubles et la soudure du 3MF crée des arêtes non manifold.
+        geom = geom.buffer(-0.006, join_style="mitre", mitre_limit=3).buffer(
+            0.004, join_style="mitre", mitre_limit=3)
     for p in polygons_of(geom):
         p = orient(p, 1.0)
         contours.append(np.asarray(p.exterior.coords)[:-1])
