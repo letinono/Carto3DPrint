@@ -30,16 +30,16 @@ def make_data(boundary: Polygon = BOUNDARY) -> CommuneData:
 
 
 def make_settings(**over) -> Settings:
-    base = dict(
-        insee="00000",
-        commune_name="Testville",
-        layers=[
+    base: dict = {
+        "insee": "00000",
+        "commune_name": "Testville",
+        "layers": [
             LayerSetting(id="water", filament="11603", mode="flush", priority=1),
             LayerSetting(id="roads", filament="13504", mode="raised", height_mm=0.4,
                          width_mm=1.2, priority=2),
             LayerSetting(id="buildings", filament="10102", priority=3),
         ],
-        highlight=HighlightSettings(osm_id="way/12"),
-    )
+        "highlight": HighlightSettings(osm_id="way/12"),
+    }
     base.update(over)
     return Settings(**base)
