@@ -32,3 +32,6 @@ backend/cartogen/fonts/*.woff*
 Thumbs.db
 .idea/
 .vscode/
+
+# Worktrees et config locale Claude
+.claude/
