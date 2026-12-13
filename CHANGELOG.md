@@ -1,0 +1,14 @@
+# Journal des modifications
+
+Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
+le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
+
+## [Non publié]
+
+### Ajouté
+- Version 0.1.0 (en préparation) : génération de cartes 3D de communes françaises
+  (fichiers 3MF pour Bambu Lab A1 : cadre, carte, rose des vents).
+- Données OpenStreetMap, altimétrie IGN (RGE ALTI), recherche Base Adresse Nationale.
+- Interface web : recherche, couches, filaments, relief, cadre, rose, aperçu 2D/3D, export.
+- Scripts de démarrage Windows (`start.bat`, `scripts/setup.ps1`).
+- Intégration continue GitHub Actions (lint, tests, build).
