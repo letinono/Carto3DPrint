@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Secrets / config locale
+.env
+
+# Caches de données (OSM / IGN) et sorties générées
+cache/
+output/
+*.3mf
+*.glb
+*.png
+!docs/screenshots/*.png
+!backend/tests/fixtures/**
+
+# Polices converties à l'installation (OFL, non versionnées)
+backend/cartogen/fonts/*.ttf
+backend/cartogen/fonts/*.woff*
+
+# OS / éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
