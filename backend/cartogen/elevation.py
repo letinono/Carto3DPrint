@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Callable
 
 import httpx
@@ -14,7 +15,8 @@ from .osm import cache_dir
 URL = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
 RESOURCE = "ign_rge_alti_wld"
 NODATA = -99999.0
-TIMEOUT = httpx.Timeout(60.0, connect=10.0)
+TIMEOUT = httpx.Timeout(90.0, connect=10.0)
+ESSAIS = 3
 
 # (lons, lats) -> liste d'altitudes ; injectable pour les tests.
 Fetcher = Callable[[list[float], list[float]], list[float]]
@@ -25,20 +27,22 @@ def _http_fetch(lons: list[float], lats: list[float]) -> list[float]:
         "lon": "|".join(f"{v:.6f}" for v in lons),
         "lat": "|".join(f"{v:.6f}" for v in lats),
         "resource": RESOURCE,
-        "delimiter": "|",
-        "indent": "false",
-        "measures": "false",
         "zonly": "true",
     }
-    try:
-        with httpx.Client(timeout=TIMEOUT) as c:
-            r = c.post(URL, data=body)
-            r.raise_for_status()
-            return list(r.json()["elevations"])
-    except httpx.HTTPError as e:
-        raise DataError(f"Service d'altimétrie IGN indisponible ({type(e).__name__}).") from e
-    except (ValueError, KeyError) as e:
-        raise DataError("Réponse du service d'altimétrie IGN illisible.") from e
+    erreur: Exception | None = None
+    for essai in range(ESSAIS):
+        if essai:
+            time.sleep(2.0 * essai)
+        try:
+            with httpx.Client(timeout=TIMEOUT) as c:
+                r = c.post(URL, json=body)  # corps JSON : le POST « formulaire » renvoie 500
+                r.raise_for_status()
+                return list(r.json()["elevations"])
+        except httpx.HTTPError as e:
+            erreur = e
+        except (ValueError, KeyError) as e:
+            raise DataError("Réponse du service d'altimétrie IGN illisible.") from e
+    raise DataError(f"Service d'altimétrie IGN indisponible ({type(erreur).__name__}).") from erreur
 
 
 def _cache_file(lons: list[float], lats: list[float]):

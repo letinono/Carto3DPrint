@@ -10,5 +10,5 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   (fichiers 3MF pour Bambu Lab A1 : cadre, carte, rose des vents).
 - Données OpenStreetMap, altimétrie IGN (RGE ALTI), recherche Base Adresse Nationale.
 - Interface web : recherche, couches, filaments, relief, cadre, rose, aperçu 2D/3D, export.
-- Scripts de démarrage Windows (`start.bat`, `scripts/setup.ps1`).
+- Scripts de démarrage Windows (`start.bat`).
 - Intégration continue GitHub Actions (lint, tests, build).

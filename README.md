@@ -9,10 +9,10 @@ exports 3MF prêts pour Bambu Studio. Licence MIT.
 
 | | |
 |---|---|
-| ![Recherche d'une commune et choix des couches](docs/screenshots/01-commune-couches.png) | ![Aperçu 2D avec bâtiment mis en valeur](docs/screenshots/02-apercu-2d.png) |
-| ![Aperçu 3D de la carte, du cadre et de la rose](docs/screenshots/03-apercu-3d.png) | ![Quantités de filament et export des fichiers 3MF](docs/screenshots/04-export.png) |
+| ![Recherche d'une commune et choix des couches](docs/screenshots/01-commune-couches.jpg) | ![Aperçu 2D des couches colorées par filament](docs/screenshots/02-apercu-2d.jpg) |
+| ![Aperçu 3D, quantités de filament et export des fichiers 3MF](docs/screenshots/03-apercu-3d-et-export.jpg) | |
 
-Les images sont à placer dans `docs/screenshots/` (PNG, versionnés).
+Captures réalisées sur la commune de Bagnolet (INSEE 93006).
 
 ## Installation (Windows)
 
@@ -70,6 +70,10 @@ un encastrement d'au moins 0,6 mm est recommandé.
 - Dépend d'Overpass et du service IGN : une connexion Internet est requise au premier chargement (cache ensuite).
 - Très grandes communes : calcul long et fichiers lourds.
 - Le relief est une approximation lissée ; les bâtiments sont extrudés sans toitures détaillées.
+- Les 3MF ont été validés par des tests automatiques (structure, centrage, extrudeurs) mais pas encore ouverts dans toutes les versions de Bambu Studio : signalez tout écart via une issue.
+- Un 3MF de commune dense pèse plusieurs Mo et la génération prend ~1 à 2 minutes (Bagnolet : ~65 s sans relief).
+- Les miroirs Overpass publics sont parfois indisponibles (504, bannissement d'IP) : l'appli réessaie puis bascule sur un autre miroir.
+- Le « repère de collage » de la rose est le logement creusé de 0,4 mm dans le cadre ou le sol.
 - Windows uniquement pour `start.bat` (le backend reste portable).
 
 ## Tests et contribution
