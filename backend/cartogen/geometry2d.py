@@ -1,0 +1,214 @@
+"""Géométrie 2D : mise à l'échelle, nettoyage, priorités, bâtiments.
+
+Entrée : `CommuneData` (Lambert 93, mètres). Sortie : `Layers2D` en millimètres,
+centré en (0, 0), Y vers le nord (pas de miroir).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from shapely import make_valid
+from shapely.affinity import affine_transform
+from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
+
+from .schemas import Settings
+from .types import CommuneData, Feature, Layers2D
+
+BUILDING_LAYER = "buildings"
+HIGHLIGHT_LAYER = "highlight"
+_LINE_TYPES = {"LineString", "MultiLineString", "LinearRing"}
+
+
+def map_frame(boundary: BaseGeometry, max_size_mm: float) -> tuple[float, tuple[float, float]]:
+    """(échelle mm/m, centre L93) pour que le plus grand côté mesure `max_size_mm`."""
+    minx, miny, maxx, maxy = boundary.bounds
+    side = max(maxx - minx, maxy - miny)
+    if side <= 0:
+        raise ValueError("Frontière communale dégénérée")
+    return max_size_mm / side, ((minx + maxx) / 2, (miny + maxy) / 2)
+
+
+def to_mm(geom: BaseGeometry, scale: float, center: tuple[float, float]) -> BaseGeometry:
+    cx, cy = center
+    return affine_transform(geom, [scale, 0, 0, scale, -cx * scale, -cy * scale])
+
+
+def round_to_layer(value: float, step: float = 0.2) -> float:
+    """Arrondi au multiple de la hauteur de couche le plus proche."""
+    return round(round(value / step) * step, 6)
+
+
+def polygons_of(geom: BaseGeometry | None) -> list[Polygon]:
+    """Liste des polygones non vides d'une géométrie quelconque."""
+    if geom is None or geom.is_empty:
+        return []
+    if isinstance(geom, Polygon):
+        return [geom]
+    if hasattr(geom, "geoms"):
+        out: list[Polygon] = []
+        for g in geom.geoms:
+            out.extend(polygons_of(g))
+        return out
+    return []
+
+
+def clean_polygons(geom: BaseGeometry, nozzle: float, *, close: bool = True) -> BaseGeometry:
+    """Fermeture puis ouverture morphologique de rayon buse/2, puis fragments < buse retirés."""
+    if geom.is_empty:
+        return geom
+    r = nozzle / 2
+    g = make_valid(geom)
+    if close:
+        g = g.buffer(r).buffer(-r)
+    g = g.buffer(-r).buffer(r)
+    return _drop_small(g, nozzle)
+
+
+def _drop_small(geom: BaseGeometry, nozzle: float) -> BaseGeometry:
+    keep = [p for p in polygons_of(geom) if p.area >= nozzle * nozzle]
+    return unary_union(keep) if keep else Polygon()
+
+
+def _line_to_area(geom: BaseGeometry, width_mm: float) -> BaseGeometry:
+    return geom.buffer(width_mm / 2)
+
+
+def _layer_geometry(
+    feats: Iterable[Feature], scale: float, center: tuple[float, float], width_mm: float
+) -> BaseGeometry:
+    parts: list[BaseGeometry] = []
+    for f in feats:
+        g = to_mm(f.geom, scale, center)
+        if g.is_empty:
+            continue
+        if g.geom_type in _LINE_TYPES:
+            parts.append(_line_to_area(g, width_mm))
+        elif hasattr(g, "geoms"):
+            for sub in g.geoms:
+                if sub.geom_type in _LINE_TYPES:
+                    parts.append(_line_to_area(sub, width_mm))
+                elif sub.geom_type in ("Polygon", "MultiPolygon"):
+                    parts.append(sub)
+        elif g.geom_type == "Polygon":
+            parts.append(g)
+    return unary_union(parts) if parts else Polygon()
+
+
+def _building_height_mm(props: dict, settings: Settings) -> float:
+    m = settings.map
+    h_m = props.get("height_m")
+    if not h_m or h_m <= 0:
+        h_m = m.building_default_height_m
+    h = min(h_m * m.building_scale_mm_per_m, m.building_cap_mm)
+    return max(m.layer_height_mm, round_to_layer(h, m.layer_height_mm))
+
+
+def _buildings(
+    data: CommuneData, settings: Settings, scale: float, center: tuple[float, float],
+    boundary_mm: Polygon,
+) -> list[Feature]:
+    """Bâtiments dilatés, hauteurs plafonnées et arrondies (avant priorités)."""
+    m = settings.map
+    out: list[Feature] = []
+    for f in data.features.get(BUILDING_LAYER, []):
+        g = to_mm(f.geom, scale, center)
+        if g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon"):
+            continue
+        g = make_valid(g).buffer(m.building_dilation_mm, join_style="mitre", mitre_limit=2.0)
+        g = g.intersection(boundary_mm)
+        g = _drop_small(g, m.nozzle_mm)
+        if g.is_empty:
+            continue
+        props = dict(f.props)
+        props["height_mm"] = _building_height_mm(f.props, settings)
+        out.append(Feature(g, props))
+    return out
+
+
+def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
+    """Couches 2D nettoyées, priorisées, en mm centrées (voir module)."""
+    m = settings.map
+    nozzle = m.nozzle_mm
+    scale, center = map_frame(data.boundary, m.max_size_mm)
+    boundary = to_mm(data.boundary, scale, center)
+    if not isinstance(boundary, Polygon):
+        boundary = max(polygons_of(boundary), key=lambda p: p.area)
+    warnings: list[str] = []
+
+    # --- bâtiment mis en avant
+    all_buildings = _buildings(data, settings, scale, center, boundary)
+    highlight_feats: list[Feature] = []
+    hid = settings.highlight.osm_id
+    if hid:
+        match = [b for b in all_buildings if str(b.props.get("osm_id")) == str(hid)]
+        if not match:
+            warnings.append(f"Bâtiment mis en avant introuvable : {hid}")
+        else:
+            h_max = max(b.props["height_mm"] for b in all_buildings)
+            height = round_to_layer(h_max + settings.highlight.extra_height_mm, m.layer_height_mm)
+            geom = unary_union([b.geom for b in match])
+            props = dict(match[0].props)
+            props.update(height_mm=height, highlight=True)
+            for p in polygons_of(geom):
+                highlight_feats.append(Feature(p, dict(props)))
+            all_buildings = [b for b in all_buildings if str(b.props.get("osm_id")) != str(hid)]
+
+    # --- ordre de priorité (croissante), stable
+    active = [
+        (ls.priority, i, ls) for i, ls in enumerate(settings.layers) if ls.enabled
+    ]
+    active.sort(key=lambda t: (t[0], t[1]))
+
+    occupied: BaseGeometry = Polygon()
+    results: dict[str, list[Feature]] = {}
+
+    if highlight_feats:
+        occupied = unary_union([f.geom for f in highlight_feats])
+        results[HIGHLIGHT_LAYER] = highlight_feats
+
+    for _, _, ls in reversed(active):
+        if ls.id == BUILDING_LAYER:
+            feats: list[Feature] = []
+            for b in all_buildings:
+                g = b.geom.difference(occupied) if not occupied.is_empty else b.geom
+                g = _drop_small(g, nozzle)
+                for p in polygons_of(g):
+                    feats.append(Feature(p, dict(b.props)))
+            if feats:
+                occupied = occupied.union(unary_union([f.geom for f in feats]))
+            results[ls.id] = feats
+            continue
+        width = max(nozzle, ls.width_mm or nozzle)
+        raw = _layer_geometry(data.features.get(ls.id, []), scale, center, width)
+        if raw.is_empty:
+            results[ls.id] = []
+            continue
+        g = clean_polygons(raw, nozzle).intersection(boundary)
+        g = _drop_small(g, nozzle)
+        if not occupied.is_empty and not g.is_empty:
+            g = g.difference(occupied)
+            g = clean_polygons(g, nozzle, close=False)
+        if not g.is_empty:
+            occupied = occupied.union(g)
+        results[ls.id] = [Feature(p, {}) for p in polygons_of(g)]
+
+    ordered: dict[str, list[Feature]] = {}
+    for _, _, ls in active:
+        ordered[ls.id] = results.get(ls.id, [])
+    if HIGHLIGHT_LAYER in results:
+        ordered[HIGHLIGHT_LAYER] = results[HIGHLIGHT_LAYER]
+    return Layers2D(boundary=boundary, scale=scale, layers=ordered, warnings=warnings)
+
+
+def union_of(features: Iterable[Feature]) -> BaseGeometry:
+    geoms = [f.geom for f in features]
+    return unary_union(geoms) if geoms else MultiPolygon()
+
+
+def ground_footprint(layers: Layers2D, settings: Settings) -> Polygon:
+    """Emprise du sol de la carte (pièce B) : frontière + marge du cadre (0 si pas de cadre)."""
+    margin = settings.frame.margin_mm if settings.frame.enabled else 0.0
+    g = layers.boundary.buffer(margin, join_style="round") if margin > 0 else layers.boundary
+    return max(polygons_of(g), key=lambda p: p.area)
