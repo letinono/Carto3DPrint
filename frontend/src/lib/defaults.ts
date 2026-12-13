@@ -110,11 +110,26 @@ export function nearestFilament(color: string, filaments: Filament[]): string {
   return best;
 }
 
+/** Filament par défaut selon le groupe de couche (si le code existe dans la table). */
+const GROUP_FILAMENT: Record<string, string> = {
+  roads: "10401",
+  rail: "10401",
+  water: "11603",
+  vegetation: "30503",
+  parking: "13504",
+  plazas: "13504",
+};
+
 export function layerSettingFromInfo(info: LayerInfo, filaments: Filament[]): LayerSetting {
+  const byGroup = GROUP_FILAMENT[info.group];
+  const filament =
+    byGroup && filaments.some((f) => f.code === byGroup)
+      ? byGroup
+      : nearestFilament(info.default_color, filaments);
   return {
     id: info.id,
     enabled: info.count > 0,
-    filament: nearestFilament(info.default_color, filaments),
+    filament,
     mode: info.default_mode,
     depth_mm: 0.6,
     height_mm: 0.4,
