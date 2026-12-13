@@ -56,3 +56,25 @@ def test_unknown_filament(client):
 
 def test_job_path_traversal(client):
     assert client.get("/api/jobs/abc/..%2Fx").status_code in (400, 404)
+
+
+def test_bornes_refusees(client):
+    s = Settings(insee="00000").model_dump()
+    s["map"]["layer_height_mm"] = 0
+    assert client.post("/api/preview2d", json=s).status_code == 422
+    s = Settings(insee="00000").model_dump()
+    s["filaments"][0]["color"] = "rouge"
+    assert client.post("/api/preview2d", json=s).status_code == 422
+
+
+def test_nom_de_job_refuse(client):
+    assert client.get("/api/jobs/abcdef123456/secret.txt").status_code == 400
+    assert client.get("/api/jobs/abcdef123456/scene.glb").status_code == 404
+
+
+def test_purge_jobs(tmp_path, monkeypatch):
+    monkeypatch.setenv("CARTOGEN_OUTPUT_DIR", str(tmp_path))
+    for i in range(8):
+        (tmp_path / f"{i:012x}").mkdir()
+    pipeline.purge_jobs(3)
+    assert len(list(tmp_path.iterdir())) == 3

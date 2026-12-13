@@ -1,6 +1,8 @@
 """API FastAPI de Cartogen."""
 from __future__ import annotations
 
+import logging
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -22,6 +24,10 @@ from .schemas import (
 )
 from .solids import GeometryError
 
+log = logging.getLogger("cartogen")
+JOB_RE = re.compile(r"^[0-9a-f]{12}$")
+JOB_FILES = {"A_cadre.3mf", "B_carte.3mf", "C_rose.3mf", "scene.glb", "preview.png"}
+
 app = FastAPI(title="Cartogen", version="0.1.0")
 
 
@@ -32,6 +38,11 @@ def _guard(fn, *a, **kw):
         raise HTTPException(422 if not isinstance(e, DataError) else 502, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.exception("Erreur inattendue")
+        raise HTTPException(500, f"Erreur interne ({type(e).__name__}). Voir les journaux.") from e
 
 
 @app.get("/api/communes", response_model=list[CommuneSuggestion])
@@ -66,7 +77,7 @@ def generate(settings: Settings):
 
 @app.get("/api/jobs/{job_id}/{name}")
 def job_file(job_id: str, name: str):
-    if not job_id.isalnum() or "/" in name or "\\" in name or ".." in name:
+    if not JOB_RE.match(job_id) or name not in JOB_FILES:
         raise HTTPException(400, "Nom invalide")
     p = pipeline.output_dir() / job_id / name
     if not p.is_file():

@@ -88,9 +88,9 @@ class LayerSetting(BaseModel):
 class Filament(BaseModel):
     code: str
     name: str
-    color: str  # #RRGGBB
+    color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")  # #RRGGBB
     type: Literal["PLA", "PETG"] = "PLA"
-    density: float = 1.24  # g/cm3
+    density: float = Field(1.24, gt=0, le=5)  # g/cm3
 
 
 DEFAULT_FILAMENTS: list[Filament] = [
@@ -115,16 +115,16 @@ class HighlightSettings(BaseModel):
 
 class MapSettings(BaseModel):
     relief: bool = False
-    vertical_exaggeration: float = 1.5
-    max_size_mm: float = 200.0
-    ground_thickness_mm: float = 2.0
+    vertical_exaggeration: float = Field(1.5, ge=0, le=20)
+    max_size_mm: float = Field(200.0, gt=10, le=256)
+    ground_thickness_mm: float = Field(2.0, ge=0.4, le=20)
     ground_filament: str = "10102"
-    nozzle_mm: float = 0.4
-    layer_height_mm: float = 0.2
+    nozzle_mm: float = Field(0.4, ge=0.2, le=1.0)
+    layer_height_mm: float = Field(0.2, ge=0.05, le=0.4)
     # bâtiments
-    building_scale_mm_per_m: float = 0.15
-    building_cap_mm: float = 6.0
-    building_dilation_mm: float = 0.4
+    building_scale_mm_per_m: float = Field(0.15, gt=0, le=2)
+    building_cap_mm: float = Field(6.0, gt=0, le=50)
+    building_dilation_mm: float = Field(0.4, ge=0, le=3)
     building_default_height_m: float = 9.0
     building_filament: str = "10102"
 
@@ -132,35 +132,35 @@ class MapSettings(BaseModel):
 class FrameSettings(BaseModel):
     enabled: bool = True
     filament: str = "10401"
-    margin_mm: float = 3.0
-    base_thickness_mm: float = 0.8
-    clearance_mm: float = 0.25
-    border_height_mm: float = 1.5  # au-dessus du sol de la carte
+    margin_mm: float = Field(3.0, ge=0, le=30)
+    base_thickness_mm: float = Field(0.8, ge=0.2, le=10)
+    clearance_mm: float = Field(0.25, ge=0, le=2)
+    border_height_mm: float = Field(1.5, ge=0, le=20)  # au-dessus du sol de la carte
     minimal_material: bool = False
 
 
 class RoseSettings(BaseModel):
     enabled: bool = True
-    text: str | None = None  # None -> nom de la commune
+    text: str | None = Field(None, max_length=80)  # None -> nom de la commune
     font: str = "great-vibes"
     show_cardinals: bool = True
-    size_mm: float = 30.0  # taille de la rose (diamètre)
-    text_size_mm: float = 8.0
+    size_mm: float = Field(30.0, gt=5, le=200)  # taille de la rose (diamètre)
+    text_size_mm: float = Field(8.0, gt=1, le=100)
     filament: str = "10401"
     placement: Literal["auto", "manual"] = "auto"
     manual_xy_mm: tuple[float, float] | None = None  # centre, repère carte
-    recess_mm: float = 0.4
-    clearance_mm: float = 0.2
+    recess_mm: float = Field(0.4, gt=0, le=5)
+    clearance_mm: float = Field(0.2, ge=0, le=2)
 
 
 class Settings(BaseModel):
     """Préréglage complet = corps de /api/preview2d et /api/generate."""
 
     version: int = 1
-    insee: str
-    commune_name: str = ""
-    layers: list[LayerSetting] = Field(default_factory=list)
-    filaments: list[Filament] = Field(default_factory=lambda: list(DEFAULT_FILAMENTS))
+    insee: str = Field(pattern=r"^[0-9AB]{5}$")
+    commune_name: str = Field("", max_length=120)
+    layers: list[LayerSetting] = Field(default_factory=list, max_length=100)
+    filaments: list[Filament] = Field(default_factory=lambda: list(DEFAULT_FILAMENTS), max_length=40)
     highlight: HighlightSettings = Field(default_factory=HighlightSettings)
     map: MapSettings = Field(default_factory=MapSettings)
     frame: FrameSettings = Field(default_factory=FrameSettings)

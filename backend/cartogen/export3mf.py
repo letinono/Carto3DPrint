@@ -36,17 +36,30 @@ def _clean(text: str) -> str:
     return _ILLEGAL_XML.sub("", str(text))
 
 
-def weld_mesh(vertices: np.ndarray, faces: np.ndarray, decimals: int = 5):
-    """Soude les sommets confondus (arrondi) et retire les triangles dégénérés."""
-    v = np.round(np.asarray(vertices, dtype=np.float64), decimals) + 0.0  # -0.0 -> 0.0
-    uniq, inv = np.unique(v, axis=0, return_inverse=True)
-    f = inv.ravel()[np.asarray(faces, dtype=np.int64)]
+def weld_mesh(vertices: np.ndarray, faces: np.ndarray, decimals: int | None = None):
+    """Nettoie un maillage avant écriture.
+
+    `decimals=None` (défaut) conserve les indices du maillage manifold3d, déjà soudé :
+    fusionner par coordonnées créerait des arêtes non manifold aux sommets de pincement
+    (deux solides qui se touchent en un point). Avec `decimals`, soude les soupes de
+    triangles par arrondi. Dans les deux cas, retire les triangles dégénérés et les
+    sommets inutilisés.
+    """
+    v = np.asarray(vertices, dtype=np.float64)
+    f = np.asarray(faces, dtype=np.int64)
+    if decimals is None and len(v) and len(np.unique(v, axis=0)) < 0.8 * len(v):
+        decimals = 5  # soupe de triangles (sommets non partagés) : soudure par arrondi
+    if decimals is not None:
+        v = np.round(v, decimals) + 0.0  # -0.0 -> 0.0
+        uniq, inv = np.unique(v, axis=0, return_inverse=True)
+        f = inv.ravel()[f]
+        v = uniq
     ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])
     f = f[ok]
     used = np.unique(f)
-    remap = np.full(len(uniq), -1, dtype=np.int64)
+    remap = np.full(len(v), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
-    return uniq[used], remap[f]
+    return v[used], remap[f]
 
 
 def _mesh_xml(vertices: np.ndarray, faces: np.ndarray) -> str:

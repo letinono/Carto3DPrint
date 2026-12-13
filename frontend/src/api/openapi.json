@@ -253,6 +253,52 @@
           }
         }
       }
+    },
+    "/api/jobs/{job_id}/{name}": {
+      "get": {
+        "summary": "Job File",
+        "operationId": "job_file_api_jobs__job_id___name__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -414,6 +460,7 @@
           },
           "color": {
             "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
             "title": "Color"
           },
           "type": {
@@ -427,6 +474,8 @@
           },
           "density": {
             "type": "number",
+            "maximum": 5.0,
+            "exclusiveMinimum": 0.0,
             "title": "Density",
             "default": 1.24
           }
@@ -494,21 +543,29 @@
           },
           "margin_mm": {
             "type": "number",
+            "maximum": 30.0,
+            "minimum": 0.0,
             "title": "Margin Mm",
             "default": 3.0
           },
           "base_thickness_mm": {
             "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.2,
             "title": "Base Thickness Mm",
             "default": 0.8
           },
           "clearance_mm": {
             "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
             "title": "Clearance Mm",
             "default": 0.25
           },
           "border_height_mm": {
             "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
             "title": "Border Height Mm",
             "default": 1.5
           },
@@ -845,16 +902,22 @@
           },
           "vertical_exaggeration": {
             "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
             "title": "Vertical Exaggeration",
             "default": 1.5
           },
           "max_size_mm": {
             "type": "number",
+            "maximum": 256.0,
+            "exclusiveMinimum": 10.0,
             "title": "Max Size Mm",
             "default": 200.0
           },
           "ground_thickness_mm": {
             "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.4,
             "title": "Ground Thickness Mm",
             "default": 2.0
           },
@@ -865,26 +928,36 @@
           },
           "nozzle_mm": {
             "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.2,
             "title": "Nozzle Mm",
             "default": 0.4
           },
           "layer_height_mm": {
             "type": "number",
+            "maximum": 0.4,
+            "minimum": 0.05,
             "title": "Layer Height Mm",
             "default": 0.2
           },
           "building_scale_mm_per_m": {
             "type": "number",
+            "maximum": 2.0,
+            "exclusiveMinimum": 0.0,
             "title": "Building Scale Mm Per M",
             "default": 0.15
           },
           "building_cap_mm": {
             "type": "number",
+            "maximum": 50.0,
+            "exclusiveMinimum": 0.0,
             "title": "Building Cap Mm",
             "default": 6.0
           },
           "building_dilation_mm": {
             "type": "number",
+            "maximum": 3.0,
+            "minimum": 0.0,
             "title": "Building Dilation Mm",
             "default": 0.4
           },
@@ -1092,7 +1165,8 @@
           "text": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -1112,11 +1186,15 @@
           },
           "size_mm": {
             "type": "number",
+            "maximum": 200.0,
+            "exclusiveMinimum": 5.0,
             "title": "Size Mm",
             "default": 30.0
           },
           "text_size_mm": {
             "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 1.0,
             "title": "Text Size Mm",
             "default": 8.0
           },
@@ -1157,11 +1235,15 @@
           },
           "recess_mm": {
             "type": "number",
+            "maximum": 5.0,
+            "exclusiveMinimum": 0.0,
             "title": "Recess Mm",
             "default": 0.4
           },
           "clearance_mm": {
             "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
             "title": "Clearance Mm",
             "default": 0.2
           }
@@ -1178,10 +1260,12 @@
           },
           "insee": {
             "type": "string",
+            "pattern": "^[0-9AB]{5}$",
             "title": "Insee"
           },
           "commune_name": {
             "type": "string",
+            "maxLength": 120,
             "title": "Commune Name",
             "default": ""
           },
@@ -1190,6 +1274,7 @@
               "$ref": "#/components/schemas/LayerSetting"
             },
             "type": "array",
+            "maxItems": 100,
             "title": "Layers"
           },
           "filaments": {
@@ -1197,6 +1282,7 @@
               "$ref": "#/components/schemas/Filament"
             },
             "type": "array",
+            "maxItems": 40,
             "title": "Filaments"
           },
           "highlight": {

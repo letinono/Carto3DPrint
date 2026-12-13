@@ -32,7 +32,7 @@ start.bat
 4. télécharge puis convertit la police Great Vibes (`scripts/install_font.py`) ;
 5. construit `frontend/dist` s'il est absent ;
 6. ouvre `http://127.0.0.1:8000` et lance `uvicorn cartogen.api:app` (le port se règle avec
-   `CARTOGEN_PORT`, voir `.env.example`).
+   `CARTOGEN_PORT`, voir `.env.example` : ce sont de simples variables d'environnement).
 
 Développement : `cd frontend && npm run dev` (Vite) en parallèle du serveur FastAPI.
 

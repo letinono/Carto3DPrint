@@ -38,7 +38,7 @@ from .solids import build_scene, frame_outline
 from .types import CommuneData, PartMesh, Scene
 
 ATTRIBUTION = "© les contributeurs OpenStreetMap, ODbL"
-_GROUP_FILAMENT = {"roads": "13504", "rail": "10401", "water": "11603", "vegetation": "30503"}
+_GROUP_FILAMENT = {"roads": "10401", "rail": "10401", "water": "11603", "vegetation": "30503"}
 _MEMORY: dict[str, CommuneData] = {}
 
 
@@ -52,10 +52,27 @@ def output_dir() -> Path:
     return d
 
 
+MAX_COMMUNES_EN_MEMOIRE = 3
+MAX_JOBS = 5
+
+
 def get_commune(insee: str, force: bool = False) -> CommuneData:
     if force or insee not in _MEMORY:
         _MEMORY[insee] = load_commune(insee, force=force)
+    _MEMORY[insee] = _MEMORY.pop(insee)  # plus récent en dernier
+    while len(_MEMORY) > MAX_COMMUNES_EN_MEMOIRE:
+        _MEMORY.pop(next(iter(_MEMORY)))
     return _MEMORY[insee]
+
+
+def purge_jobs(keep: int = MAX_JOBS) -> None:
+    """Ne garde que les `keep` dossiers de génération les plus récents."""
+    import shutil
+
+    dirs = sorted((d for d in output_dir().iterdir() if d.is_dir()),
+                  key=lambda d: d.stat().st_mtime, reverse=True)
+    for d in dirs[keep:]:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def commune_info(insee: str, force: bool = False) -> CommuneInfo:
@@ -168,11 +185,13 @@ def generate(settings: Settings) -> GenerateResponse:
     if bad:
         raise PipelineError(f"Arêtes non manifold détectées : {bad}")
 
+    purge_jobs(MAX_JOBS - 1)
     job = uuid.uuid4().hex[:12]
     jd = output_dir() / job
     jd.mkdir(parents=True, exist_ok=True)
     labels = {"A": "cadre", "B": "carte", "C": "rose"}
-    meta = {"Copyright": ATTRIBUTION, "Title": f"Cartogen {s.commune_name or data.name}"}
+    credit = ATTRIBUTION + (" ; altimétrie © IGN (RGE ALTI, Licence Ouverte)" if s.map.relief else "")
+    meta = {"Copyright": credit, "Title": f"Cartogen {s.commune_name or data.name}"}
     files_urls = {}
     for fid in "ABC":
         if any(p.file == fid and len(p.faces) for p in scene.parts):
