@@ -9,7 +9,9 @@ function Model({ url, hidden, zUp }: { url: string; hidden: Set<string>; zUp: bo
   const gltf = useGLTF(url);
   useEffect(() => {
     gltf.scene.traverse((o) => {
-      if (o.name) o.visible = !hidden.has(o.name);
+      // GLTFLoader assainit les noms ("carte/sol" -> "cartesol") et garde l'original dans userData.name.
+      const original = typeof o.userData?.name === "string" ? o.userData.name : o.name;
+      if (original) o.visible = !hidden.has(original);
     });
   }, [gltf, hidden]);
   return (

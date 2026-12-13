@@ -47,14 +47,12 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
 
   useEffect(() => {
     const group = L.layerGroup().addTo(map);
-    const overlay = L.svg({ padding: 0.5 });
 
     L.geoJSON(preview.boundary as unknown as GeoJSON.GeoJsonObject, {
       coordsToLatLng: toLatLng,
-      renderer: overlay,
       interactive: false,
       style: { color: "#444", weight: 1, fill: true, fillColor: "#f4f1ea", fillOpacity: 1 },
-    } as L.GeoJSONOptions).addTo(group);
+    }).addTo(group);
 
     const buildingIds = new Set(info?.layers.filter((l) => l.group === "buildings").map((l) => l.id));
     for (const layer of preview.layers) {
@@ -83,17 +81,15 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
     if (preview.frame_outline) {
       L.geoJSON(preview.frame_outline as unknown as GeoJSON.GeoJsonObject, {
         coordsToLatLng: toLatLng,
-        renderer: overlay,
-        interactive: false,
+          interactive: false,
         style: { color: "#111", weight: 2, fill: false, dashArray: "6 4" },
-      } as L.GeoJSONOptions).addTo(group);
+      }).addTo(group);
     }
 
     if (preview.rose_box) {
       const rb = preview.rose_box as Geom;
       const poly = L.polygon(geomLatLngs(rb) as never, {
-        renderer: overlay,
-        color: "#1d6fd8",
+          color: "#1d6fd8",
         weight: 2,
         fillColor: "#1d6fd8",
         fillOpacity: 0.18,
@@ -101,8 +97,8 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
       }).addTo(group);
       if (manual) {
         const base = geomLatLngs(rb);
-        const el = poly.getElement();
-        if (el) (el as SVGElement).style.cursor = "move";
+        poly.on("mouseover", () => map.getContainer().style.setProperty("cursor", "move"));
+        poly.on("mouseout", () => map.getContainer().style.removeProperty("cursor"));
         poly.on("mousedown", (e: L.LeafletMouseEvent) => {
           L.DomEvent.stop(e);
           map.dragging.disable();
