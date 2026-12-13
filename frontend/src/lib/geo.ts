@@ -1,0 +1,72 @@
+import type { CommuneInfo, Preview2D } from "../api/client";
+
+type Ring = number[][];
+
+/** lon/lat -> mm carte (approximation équirectangulaire autour du centre de la commune). */
+export function lonLatToMm(
+  lonlat: [number, number],
+  center: [number, number],
+  scaleMmPerM: number,
+): [number, number] {
+  const [lon, lat] = lonlat;
+  const [lon0, lat0] = center;
+  const xm = (lon - lon0) * 111_320 * Math.cos((lat0 * Math.PI) / 180);
+  const ym = (lat - lat0) * 110_574;
+  return [xm * scaleMmPerM, ym * scaleMmPerM];
+}
+
+function inRing(x: number, y: number, ring: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i] as number[];
+    const b = ring[j] as number[];
+    const [xi, yi] = [a[0] as number, a[1] as number];
+    const [xj, yj] = [b[0] as number, b[1] as number];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function inPolygon(x: number, y: number, rings: Ring[]): boolean {
+  const [outer, ...holes] = rings;
+  if (!outer || !inRing(x, y, outer)) return false;
+  return !holes.some((h) => inRing(x, y, h));
+}
+
+export function pointInGeometry(x: number, y: number, geom: { type?: unknown; coordinates?: unknown }): boolean {
+  if (geom.type === "Polygon") return inPolygon(x, y, geom.coordinates as Ring[]);
+  if (geom.type === "MultiPolygon")
+    return (geom.coordinates as Ring[][]).some((p) => inPolygon(x, y, p));
+  return false;
+}
+
+/** osm_id du bâtiment contenant (ou le plus proche de) un point en mm. */
+export function findBuildingAt(
+  preview: Preview2D,
+  info: CommuneInfo,
+  x: number,
+  y: number,
+): string | null {
+  const ids = new Set(info.layers.filter((l) => l.group === "buildings").map((l) => l.id));
+  for (const layer of preview.layers) {
+    if (!ids.has(layer.id)) continue;
+    for (const f of layer.features) {
+      const id = f.properties?.osm_id;
+      if (typeof id === "string" && pointInGeometry(x, y, f.geometry)) return id;
+    }
+  }
+  return null;
+}
+
+/** Emprise [xmin, ymin, xmax, ymax] d'une géométrie GeoJSON (mm). */
+export function geometryBounds(geom: { coordinates?: unknown }): [number, number, number, number] | null {
+  let b: [number, number, number, number] | null = null;
+  const walk = (c: unknown) => {
+    if (Array.isArray(c) && typeof c[0] === "number") {
+      const [x, y] = c as [number, number];
+      b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y];
+    } else if (Array.isArray(c)) c.forEach(walk);
+  };
+  walk(geom.coordinates);
+  return b;
+}
