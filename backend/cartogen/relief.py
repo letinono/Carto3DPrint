@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
-from shapely import contains_xy
+import shapely
 from shapely.geometry.base import BaseGeometry
 
 ElevationFn = Callable[[np.ndarray], np.ndarray]
@@ -90,7 +90,7 @@ class Terrain:
         xs, ys, _ = self.sample_grid(region.bounds, step_mm)
         gx, gy = np.meshgrid(xs, ys)
         pts = np.column_stack([gx.ravel(), gy.ravel()])
-        inside = contains_xy(region, pts[:, 0], pts[:, 1])
+        inside = shapely.covers(region, shapely.points(pts[:, 0], pts[:, 1]))
         if not inside.any():
             inside[:] = True
         alt = self._altitudes(pts[inside])
