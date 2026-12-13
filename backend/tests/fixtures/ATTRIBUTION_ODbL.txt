@@ -1,0 +1,7 @@
+Jeu de test Cartogen : extrait SYNTHÉTIQUE au format de réponse Overpass `out geom`
+(communes fictives, coordonnées inventées). Il reproduit la structure des données
+OpenStreetMap, dont il emprunte le schéma d'étiquettes.
+
+Données au format OpenStreetMap : © les contributeurs OpenStreetMap,
+licence ODbL 1.0 — https://www.openstreetmap.org/copyright
+Texte de la licence : https://opendatacommons.org/licenses/odbl/1-0/
