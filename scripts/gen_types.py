@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
-from cartogen.api import app  # noqa: E402
+from cartogen.api import app
 
 out = ROOT / "frontend" / "src" / "api"
 out.mkdir(parents=True, exist_ok=True)

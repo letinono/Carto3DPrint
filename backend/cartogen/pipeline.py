@@ -1,0 +1,209 @@
+"""Orchestration : chargement de commune, aperçu 2D et génération complète."""
+from __future__ import annotations
+
+import os
+import uuid
+from copy import copy
+from pathlib import Path
+
+import numpy as np
+from shapely.geometry import mapping
+
+from .checks import count_non_manifold_edges
+from .elevation import fetch_elevations
+from .errors import DataError
+from .export3mf import write_3mf
+from .filament_slots import assign_slots, summarize_files
+from .geometry2d import build_layers_2d, ground_footprint
+from .glb import glb_node_name, scene_to_glb
+from .layers_osm import LAYER_CATALOG
+from .osm import load_commune
+from .preview_png import render_png
+from .projection import to_lonlat
+from .quantities import compute_quantities, totals
+from .relief import Terrain
+from .rose import apply_rose_zone, place_rose
+from .schemas import (
+    CommuneInfo,
+    GenerateResponse,
+    GeoJSONFeature,
+    LayerGeoJSON,
+    LayerInfo,
+    LayerSetting,
+    PartInfo,
+    Preview2D,
+    Settings,
+)
+from .solids import build_scene, frame_outline
+from .types import CommuneData, PartMesh, Scene
+
+ATTRIBUTION = "© les contributeurs OpenStreetMap, ODbL"
+_GROUP_FILAMENT = {"roads": "13504", "rail": "10401", "water": "11603", "vegetation": "30503"}
+_MEMORY: dict[str, CommuneData] = {}
+
+
+class PipelineError(RuntimeError):
+    pass
+
+
+def output_dir() -> Path:
+    d = Path(os.environ.get("CARTOGEN_OUTPUT_DIR", "output"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_commune(insee: str, force: bool = False) -> CommuneData:
+    if force or insee not in _MEMORY:
+        _MEMORY[insee] = load_commune(insee, force=force)
+    return _MEMORY[insee]
+
+
+def commune_info(insee: str, force: bool = False) -> CommuneInfo:
+    data = get_commune(insee, force)
+    x0, y0, x1, y1 = data.boundary.bounds
+    layers = []
+    for lid, d in LAYER_CATALOG.items():
+        n = len(data.features.get(lid, []))
+        if n:
+            layers.append(LayerInfo(
+                id=lid, label=d.label, group=d.group, count=n, default_color=d.color,
+                default_mode=d.mode, default_priority=d.priority,
+                default_width_mm=d.width_mm, is_line=d.is_line))
+    return CommuneInfo(
+        insee=insee, name=data.name, center_lonlat=data.center_lonlat,
+        width_m=x1 - x0, height_m=y1 - y0, layers=layers, from_cache=data.from_cache,
+        attribution=ATTRIBUTION)
+
+
+def _complete(settings: Settings, data: CommuneData) -> Settings:
+    """Complète les couches absentes avec les défauts du catalogue."""
+    s = settings.model_copy(deep=True)
+    have = {ls.id for ls in s.layers}
+    for lid, d in LAYER_CATALOG.items():
+        if lid in have or not data.features.get(lid):
+            continue
+        fil = s.map.building_filament if lid == "buildings" else _GROUP_FILAMENT.get(d.group, "13504")
+        s.layers.append(LayerSetting(
+            id=lid, filament=fil, mode=d.mode, priority=d.priority, width_mm=d.width_mm))
+    codes = {f.code for f in s.filaments}
+    used = {s.map.ground_filament, s.frame.filament, s.rose.filament, s.highlight.filament,
+            *(ls.filament for ls in s.layers if ls.enabled)}
+    missing = sorted(used - codes)
+    if missing:
+        raise PipelineError(f"Filament(s) inconnu(s) : {', '.join(missing)}")
+    return s
+
+
+def preview2d(settings: Settings) -> Preview2D:
+    data = get_commune(settings.insee)
+    s = _complete(settings, data)
+    layers = build_layers_2d(data, s)
+    warnings = list(layers.warnings)
+    rose_box = rose_center = None
+    if s.rose.enabled:
+        pl = place_rose(layers, s, s.rose.text or s.commune_name or data.name)
+        warnings.extend(pl.warnings)
+        rose_box, rose_center = mapping(pl.box), pl.center
+        if pl.target == "map":
+            layers = apply_rose_zone(layers, pl.box)
+    outline = frame_outline(ground_footprint(layers, s), s)
+    out = []
+    for lid, feats in layers.layers.items():
+        out.append(LayerGeoJSON(id=lid, features=[
+            GeoJSONFeature(
+                geometry=mapping(f.geom.simplify(0.02)),
+                properties={k: v for k, v in f.props.items()
+                            if k in ("osm_id", "height_m", "height_mm", "highlight", "name")})
+            for f in feats if not f.geom.is_empty]))
+    x0, y0, x1, y1 = layers.boundary.bounds
+    return Preview2D(
+        boundary=mapping(layers.boundary), scale_mm_per_m=layers.scale, size_mm=(x1 - x0, y1 - y0),
+        layers=out, frame_outline=mapping(outline) if outline is not None else None,
+        rose_box=rose_box, rose_center=rose_center, warnings=warnings)
+
+
+def _terrain(data: CommuneData, s: Settings) -> Terrain | None:
+    if not s.map.relief:
+        return None
+
+    def elev(xy_l93: np.ndarray) -> np.ndarray:
+        return fetch_elevations(to_lonlat(np.asarray(xy_l93, dtype=float)))
+
+    return Terrain(s.map.ground_thickness_mm, elevation_fn=elev,
+                   vertical_exaggeration=s.map.vertical_exaggeration)
+
+
+def _assembled(scene: Scene, s: Settings) -> Scene:
+    """Copie pour l'aperçu : les pièces C sont relevées à la hauteur de leur logement."""
+    parts: list[PartMesh] = []
+    frame_hosts = any(p.file == "A" for p in scene.parts)
+    for p in scene.parts:
+        q = copy(p)
+        if p.file == "C":
+            zc = float(p.vertices[:, 2].max())  # épaisseur de la pièce (z min = 0)
+            rose_in_frame = frame_hosts and _rose_in_frame(scene, p)
+            top = s.frame.base_thickness_mm if rose_in_frame else s.map.ground_thickness_mm
+            q.vertices = p.vertices + np.array([0.0, 0.0, top - zc])
+        parts.append(q)
+    return Scene(parts=parts, warnings=scene.warnings)
+
+
+def _rose_in_frame(scene: Scene, rose: PartMesh) -> bool:
+    """Vrai si la rose est hors de l'emprise de la carte (donc dans le cadre)."""
+    sol = next((p for p in scene.parts if p.name == "carte/sol"), None)
+    if sol is None:
+        return True
+    c = rose.vertices[:, :2].mean(axis=0)
+    lo, hi = sol.vertices[:, :2].min(axis=0), sol.vertices[:, :2].max(axis=0)
+    return not (lo[0] <= c[0] <= hi[0] and lo[1] <= c[1] <= hi[1])
+
+
+def generate(settings: Settings) -> GenerateResponse:
+    data = get_commune(settings.insee)
+    s = _complete(settings, data)
+    scene = build_scene(data, s, _terrain(data, s))
+    # contrôle manifold (déjà levé par solids ; recomptage indépendant)
+    nm = {f"{p.file}/{p.name}": count_non_manifold_edges(*_welded(p)) for p in scene.parts}
+    bad = {k: v for k, v in nm.items() if v}
+    if bad:
+        raise PipelineError(f"Arêtes non manifold détectées : {bad}")
+
+    job = uuid.uuid4().hex[:12]
+    jd = output_dir() / job
+    jd.mkdir(parents=True, exist_ok=True)
+    labels = {"A": "cadre", "B": "carte", "C": "rose"}
+    meta = {"Copyright": ATTRIBUTION, "Title": f"Cartogen {s.commune_name or data.name}"}
+    files_urls = {}
+    for fid in "ABC":
+        if any(p.file == fid and len(p.faces) for p in scene.parts):
+            name = f"{fid}_{labels[fid]}.3mf"
+            (jd / name).write_bytes(write_3mf(fid, scene.parts, s.filaments, {**meta, "name": labels[fid]}))
+            files_urls[fid] = f"/api/jobs/{job}/{name}"
+    asm = _assembled(scene, s)
+    (jd / "scene.glb").write_bytes(scene_to_glb(asm, s.filaments))
+    (jd / "preview.png").write_bytes(render_png(asm, s.filaments))
+
+    slots = assign_slots(scene.parts)
+    colors = {f.code: f.color for f in s.filaments}
+    parts = [PartInfo(file=p.file, name=p.name, filament=p.filament, color=colors[p.filament],
+                      slot=slots[p.file][p.filament], glb_node=glb_node_name(p))
+             for p in scene.parts if len(p.faces)]
+    q = compute_quantities(scene, s.filaments)
+    g, m = totals(q)
+    files = summarize_files(scene.parts)
+    warnings = list(scene.warnings)
+    for f in files:
+        if f.over_ams_limit:
+            warnings.append(f"Fichier {f.file} : {f.n_filaments} filaments (> 4, AMS lite)")
+    return GenerateResponse(
+        job_id=job, parts=parts, files=files, quantities=q, total_grams=g, total_meters=m,
+        glb_url=f"/api/jobs/{job}/scene.glb", png_url=f"/api/jobs/{job}/preview.png",
+        files_urls=files_urls, warnings=warnings, non_manifold_edges=nm, attribution=ATTRIBUTION)
+
+
+def _welded(p: PartMesh):
+    from .export3mf import weld_mesh
+    return weld_mesh(p.vertices, p.faces)
+
+
+__all__ = ["DataError", "PipelineError", "commune_info", "generate", "output_dir", "preview2d"]

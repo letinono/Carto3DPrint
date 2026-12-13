@@ -1,0 +1,58 @@
+"""Bout en bout hors réseau : fixture OSM figée -> 3MF, GLB, PNG."""
+import io
+import zipfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cartogen import pipeline
+from cartogen.api import app
+from cartogen.osm import parse_overpass
+from cartogen.schemas import Settings
+
+
+@pytest.fixture
+def client(boundary_json, data_json, tmp_path, monkeypatch):
+    monkeypatch.setenv("CARTOGEN_OUTPUT_DIR", str(tmp_path / "out"))
+    data = parse_overpass(boundary_json, data_json, "00000")
+    monkeypatch.setitem(pipeline._MEMORY, "00000", data)
+    return TestClient(app)
+
+
+def test_load_and_defaults(client):
+    r = client.post("/api/load/00000")
+    assert r.status_code == 200
+    ids = {layer["id"] for layer in r.json()["layers"]}
+    assert "buildings" in ids
+
+
+def test_preview2d(client):
+    r = client.post("/api/preview2d", json=Settings(insee="00000").model_dump())
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["layers"] and body["rose_box"]
+
+
+def test_generate_full(client):
+    r = client.post("/api/generate", json=Settings(insee="00000", commune_name="Test").model_dump())
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert all(v == 0 for v in body["non_manifold_edges"].values())
+    assert body["total_grams"] > 0
+    for url in body["files_urls"].values():
+        z = client.get(url)
+        assert z.status_code == 200
+        names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+        assert "3D/3dmodel.model" in names and "Metadata/model_settings.config" in names
+    assert client.get(body["glb_url"]).content[:4] == b"glTF"
+    assert client.get(body["png_url"]).content[:4] == b"\x89PNG"
+
+
+def test_unknown_filament(client):
+    s = Settings(insee="00000")
+    s.map.ground_filament = "99999"
+    assert client.post("/api/generate", json=s.model_dump()).status_code == 422
+
+
+def test_job_path_traversal(client):
+    assert client.get("/api/jobs/abc/..%2Fx").status_code in (400, 404)
