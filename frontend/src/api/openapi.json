@@ -1,0 +1,1264 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cartogen",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/communes": {
+      "get": {
+        "summary": "Communes",
+        "operationId": "communes_api_communes_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommuneSuggestion"
+                  },
+                  "title": "Response Communes Api Communes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/addresses": {
+      "get": {
+        "summary": "Addresses",
+        "operationId": "addresses_api_addresses_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "insee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Insee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AddressHit"
+                  },
+                  "title": "Response Addresses Api Addresses Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/load/{insee}": {
+      "post": {
+        "summary": "Load",
+        "operationId": "load_api_load__insee__post",
+        "parameters": [
+          {
+            "name": "insee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Insee"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommuneInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/filaments/defaults": {
+      "get": {
+        "summary": "Filament Defaults",
+        "operationId": "filament_defaults_api_filaments_defaults_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Filament"
+                  },
+                  "type": "array",
+                  "title": "Response Filament Defaults Api Filaments Defaults Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preview2d": {
+      "post": {
+        "summary": "Preview2D",
+        "operationId": "preview2d_api_preview2d_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview2D"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/generate": {
+      "post": {
+        "summary": "Generate",
+        "operationId": "generate_api_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddressHit": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "insee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "lon",
+          "lat"
+        ],
+        "title": "AddressHit"
+      },
+      "CommuneInfo": {
+        "properties": {
+          "insee": {
+            "type": "string",
+            "title": "Insee"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "center_lonlat": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Center Lonlat"
+          },
+          "width_m": {
+            "type": "number",
+            "title": "Width M"
+          },
+          "height_m": {
+            "type": "number",
+            "title": "Height M"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerInfo"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "from_cache": {
+            "type": "boolean",
+            "title": "From Cache"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution",
+            "default": "© les contributeurs OpenStreetMap, ODbL"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insee",
+          "name",
+          "center_lonlat",
+          "width_m",
+          "height_m",
+          "layers",
+          "from_cache"
+        ],
+        "title": "CommuneInfo"
+      },
+      "CommuneSuggestion": {
+        "properties": {
+          "insee": {
+            "type": "string",
+            "title": "Insee"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "postcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postcode"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insee",
+          "name",
+          "lon",
+          "lat"
+        ],
+        "title": "CommuneSuggestion"
+      },
+      "Filament": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PLA",
+              "PETG"
+            ],
+            "title": "Type",
+            "default": "PLA"
+          },
+          "density": {
+            "type": "number",
+            "title": "Density",
+            "default": 1.24
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "color"
+        ],
+        "title": "Filament"
+      },
+      "FileSummary": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "File"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "filaments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Filaments"
+          },
+          "n_filaments": {
+            "type": "integer",
+            "title": "N Filaments"
+          },
+          "over_ams_limit": {
+            "type": "boolean",
+            "title": "Over Ams Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "label",
+          "filaments",
+          "n_filaments",
+          "over_ams_limit"
+        ],
+        "title": "FileSummary"
+      },
+      "FrameSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament",
+            "default": "10401"
+          },
+          "margin_mm": {
+            "type": "number",
+            "title": "Margin Mm",
+            "default": 3.0
+          },
+          "base_thickness_mm": {
+            "type": "number",
+            "title": "Base Thickness Mm",
+            "default": 0.8
+          },
+          "clearance_mm": {
+            "type": "number",
+            "title": "Clearance Mm",
+            "default": 0.25
+          },
+          "border_height_mm": {
+            "type": "number",
+            "title": "Border Height Mm",
+            "default": 1.5
+          },
+          "minimal_material": {
+            "type": "boolean",
+            "title": "Minimal Material",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "FrameSettings"
+      },
+      "GenerateResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartInfo"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileSummary"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "quantities": {
+            "items": {
+              "$ref": "#/components/schemas/PartQuantity"
+            },
+            "type": "array",
+            "title": "Quantities"
+          },
+          "total_grams": {
+            "type": "number",
+            "title": "Total Grams"
+          },
+          "total_meters": {
+            "type": "number",
+            "title": "Total Meters"
+          },
+          "glb_url": {
+            "type": "string",
+            "title": "Glb Url"
+          },
+          "png_url": {
+            "type": "string",
+            "title": "Png Url"
+          },
+          "files_urls": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Files Urls"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "non_manifold_edges": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Non Manifold Edges"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution",
+            "default": "© les contributeurs OpenStreetMap, ODbL"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "parts",
+          "files",
+          "quantities",
+          "total_grams",
+          "total_meters",
+          "glb_url",
+          "png_url",
+          "files_urls"
+        ],
+        "title": "GenerateResponse"
+      },
+      "GeoJSONFeature": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Feature",
+            "title": "Type",
+            "default": "Feature"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geometry"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Properties"
+          }
+        },
+        "type": "object",
+        "required": [
+          "geometry"
+        ],
+        "title": "GeoJSONFeature"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HighlightSettings": {
+        "properties": {
+          "osm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Osm Id"
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament",
+            "default": "13103"
+          },
+          "extra_height_mm": {
+            "type": "number",
+            "title": "Extra Height Mm",
+            "default": 2.0
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "title": "HighlightSettings"
+      },
+      "LayerGeoJSON": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/GeoJSONFeature"
+            },
+            "type": "array",
+            "title": "Features"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "features"
+        ],
+        "title": "LayerGeoJSON"
+      },
+      "LayerInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "buildings",
+              "roads",
+              "rail",
+              "water",
+              "vegetation",
+              "parking",
+              "plazas",
+              "boundaries"
+            ],
+            "title": "Group"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "default_color": {
+            "type": "string",
+            "title": "Default Color"
+          },
+          "default_mode": {
+            "type": "string",
+            "enum": [
+              "flush",
+              "recessed",
+              "raised"
+            ],
+            "title": "Default Mode"
+          },
+          "default_priority": {
+            "type": "integer",
+            "title": "Default Priority"
+          },
+          "default_width_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Width Mm"
+          },
+          "is_line": {
+            "type": "boolean",
+            "title": "Is Line",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "group",
+          "count",
+          "default_color",
+          "default_mode",
+          "default_priority"
+        ],
+        "title": "LayerInfo",
+        "description": "Couche détectée dans les données chargées + valeurs par défaut."
+      },
+      "LayerSetting": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "flush",
+              "recessed",
+              "raised"
+            ],
+            "title": "Mode",
+            "default": "flush"
+          },
+          "depth_mm": {
+            "type": "number",
+            "title": "Depth Mm",
+            "default": 0.6
+          },
+          "height_mm": {
+            "type": "number",
+            "title": "Height Mm",
+            "default": 0.4
+          },
+          "width_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Mm"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filament"
+        ],
+        "title": "LayerSetting"
+      },
+      "MapSettings": {
+        "properties": {
+          "relief": {
+            "type": "boolean",
+            "title": "Relief",
+            "default": false
+          },
+          "vertical_exaggeration": {
+            "type": "number",
+            "title": "Vertical Exaggeration",
+            "default": 1.5
+          },
+          "max_size_mm": {
+            "type": "number",
+            "title": "Max Size Mm",
+            "default": 200.0
+          },
+          "ground_thickness_mm": {
+            "type": "number",
+            "title": "Ground Thickness Mm",
+            "default": 2.0
+          },
+          "ground_filament": {
+            "type": "string",
+            "title": "Ground Filament",
+            "default": "10102"
+          },
+          "nozzle_mm": {
+            "type": "number",
+            "title": "Nozzle Mm",
+            "default": 0.4
+          },
+          "layer_height_mm": {
+            "type": "number",
+            "title": "Layer Height Mm",
+            "default": 0.2
+          },
+          "building_scale_mm_per_m": {
+            "type": "number",
+            "title": "Building Scale Mm Per M",
+            "default": 0.15
+          },
+          "building_cap_mm": {
+            "type": "number",
+            "title": "Building Cap Mm",
+            "default": 6.0
+          },
+          "building_dilation_mm": {
+            "type": "number",
+            "title": "Building Dilation Mm",
+            "default": 0.4
+          },
+          "building_default_height_m": {
+            "type": "number",
+            "title": "Building Default Height M",
+            "default": 9.0
+          },
+          "building_filament": {
+            "type": "string",
+            "title": "Building Filament",
+            "default": "10102"
+          }
+        },
+        "type": "object",
+        "title": "MapSettings"
+      },
+      "PartInfo": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "File"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "slot": {
+            "type": "integer",
+            "title": "Slot"
+          },
+          "glb_node": {
+            "type": "string",
+            "title": "Glb Node"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "name",
+          "filament",
+          "color",
+          "slot",
+          "glb_node"
+        ],
+        "title": "PartInfo"
+      },
+      "PartQuantity": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "File"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament"
+          },
+          "volume_mm3": {
+            "type": "number",
+            "title": "Volume Mm3"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "meters": {
+            "type": "number",
+            "title": "Meters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "part",
+          "filament",
+          "volume_mm3",
+          "grams",
+          "meters"
+        ],
+        "title": "PartQuantity"
+      },
+      "Preview2D": {
+        "properties": {
+          "boundary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary"
+          },
+          "scale_mm_per_m": {
+            "type": "number",
+            "title": "Scale Mm Per M"
+          },
+          "size_mm": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Size Mm"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerGeoJSON"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "frame_outline": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Outline"
+          },
+          "rose_box": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rose Box"
+          },
+          "rose_center": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rose Center"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary",
+          "scale_mm_per_m",
+          "size_mm",
+          "layers"
+        ],
+        "title": "Preview2D"
+      },
+      "RoseSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "font": {
+            "type": "string",
+            "title": "Font",
+            "default": "great-vibes"
+          },
+          "show_cardinals": {
+            "type": "boolean",
+            "title": "Show Cardinals",
+            "default": true
+          },
+          "size_mm": {
+            "type": "number",
+            "title": "Size Mm",
+            "default": 30.0
+          },
+          "text_size_mm": {
+            "type": "number",
+            "title": "Text Size Mm",
+            "default": 8.0
+          },
+          "filament": {
+            "type": "string",
+            "title": "Filament",
+            "default": "10401"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Placement",
+            "default": "auto"
+          },
+          "manual_xy_mm": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Xy Mm"
+          },
+          "recess_mm": {
+            "type": "number",
+            "title": "Recess Mm",
+            "default": 0.4
+          },
+          "clearance_mm": {
+            "type": "number",
+            "title": "Clearance Mm",
+            "default": 0.2
+          }
+        },
+        "type": "object",
+        "title": "RoseSettings"
+      },
+      "Settings": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "insee": {
+            "type": "string",
+            "title": "Insee"
+          },
+          "commune_name": {
+            "type": "string",
+            "title": "Commune Name",
+            "default": ""
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerSetting"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/Filament"
+            },
+            "type": "array",
+            "title": "Filaments"
+          },
+          "highlight": {
+            "$ref": "#/components/schemas/HighlightSettings"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapSettings"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/FrameSettings"
+          },
+          "rose": {
+            "$ref": "#/components/schemas/RoseSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insee"
+        ],
+        "title": "Settings",
+        "description": "Préréglage complet = corps de /api/preview2d et /api/generate."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
