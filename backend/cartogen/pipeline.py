@@ -9,14 +9,14 @@ from copy import copy
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import mapping
+from shapely.geometry import Point, mapping
 
 from .checks import count_non_manifold_edges
 from .elevation import fetch_elevations
 from .errors import DataError
 from .export3mf import write_3mf
 from .filament_slots import assign_slots, summarize_files
-from .geometry2d import build_layers_2d, ground_footprint, map_frame
+from .geometry2d import BUILDING_LAYER, build_layers_2d, ground_footprint, map_frame
 from .glb import glb_node_name, scene_to_glb
 from .layers_osm import LAYER_CATALOG
 from .osm import import_commune, load_commune
@@ -26,6 +26,7 @@ from .quantities import compute_quantities, totals
 from .relief import Terrain
 from .rose import apply_rose_zone, place_rose, rose_clears_map, rose_footprint
 from .schemas import (
+    BuildingHit,
     CommuneInfo,
     GenerateResponse,
     GeoJSONFeature,
@@ -90,6 +91,31 @@ def purge_jobs(keep: int = MAX_JOBS) -> None:
 
 def commune_info(insee: str, force: bool = False) -> CommuneInfo:
     return _info(insee, get_commune(insee, force))
+
+
+def building_at(insee: str, x_l93: float, y_l93: float, max_dist_m: float = 30.0) -> BuildingHit:
+    """Bâtiment OSM au point (Lambert 93), d'après les contours réels (non dilatés) : en
+    centre-ville, les emprises élargies pour l'impression se recouvrent et l'aperçu 2D ne
+    permet pas de départager des maisons mitoyennes."""
+    if not (0 < max_dist_m <= 2000):
+        raise ValueError("max_dist_m doit être compris entre 0 et 2000 m")
+    data = get_commune(insee)
+    pt = Point(x_l93, y_l93)
+    best: tuple[float, float, str] | None = None
+    for f in data.features.get(BUILDING_LAYER, []):
+        osm_id = f.props.get("osm_id")
+        if osm_id is None or f.geom.is_empty:
+            continue
+        d = f.geom.distance(pt)
+        if d > max_dist_m:
+            continue
+        # à égalité (point dans plusieurs bâtiments superposés), le plus petit gagne
+        key = (d, f.geom.area, str(osm_id))
+        if best is None or key < best:
+            best = key
+    if best is None:
+        return BuildingHit(osm_id=None)
+    return BuildingHit(osm_id=best[2], distance_m=round(best[0], 2))
 
 
 def import_commune_file(insee: str, raw: object) -> CommuneInfo:

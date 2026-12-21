@@ -5,6 +5,7 @@ type S = components["schemas"];
 
 export type CommuneSuggestion = S["CommuneSuggestion"];
 export type AddressHit = S["AddressHit"];
+export type BuildingHit = S["BuildingHit"];
 export type CommuneInfo = S["CommuneInfo"];
 export type ImportQuery = S["ImportQuery"];
 export type LayerInfo = S["LayerInfo"];
@@ -112,6 +113,11 @@ export const api = {
   addresses: (q: string, insee?: string, signal?: AbortSignal) =>
     request<AddressHit[]>(
       `/api/addresses?q=${encodeURIComponent(q)}${insee ? `&insee=${encodeURIComponent(insee)}` : ""}`,
+      { signal },
+    ),
+  buildingAt: (insee: string, xL93: number, yL93: number, maxDistM: number, signal?: AbortSignal) =>
+    request<BuildingHit>(
+      `/api/building_at/${encodeURIComponent(insee)}?x=${xL93}&y=${yL93}&max_dist_m=${maxDistM}`,
       { signal },
     ),
   load: (insee: string, force = false) =>
