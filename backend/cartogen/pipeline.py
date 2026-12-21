@@ -1,6 +1,7 @@
 """Orchestration : chargement de commune, aperçu 2D et génération complète."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import uuid
@@ -38,11 +39,13 @@ from .schemas import (
     Settings,
 )
 from .solids import GeometryError, build_scene, frame_outline
-from .types import CommuneData, PartMesh, Scene
+from .types import CommuneData, Layers2D, PartMesh, Scene
 
 ATTRIBUTION = "© les contributeurs OpenStreetMap, ODbL"
 _GROUP_FILAMENT = {"roads": "10401", "rail": "10401", "water": "11603", "vegetation": "30503"}
 _MEMORY: dict[str, CommuneData] = {}
+_LAYERS_CACHE: dict[tuple, tuple[CommuneData, Layers2D]] = {}
+MAX_LAYERS_EN_CACHE = 4
 log = logging.getLogger("cartogen")
 # L'aperçu PNG ne sert qu'au téléchargement : il est calculé en tâche de fond après la réponse
 # de /api/generate, et `wait_preview_png` attend la fin du calcul si on le demande trop tôt.
@@ -161,10 +164,28 @@ def _complete(settings: Settings, data: CommuneData) -> Settings:
     return s
 
 
+def _layers_2d(data: CommuneData, s: Settings) -> Layers2D:
+    """`build_layers_2d` avec cache : l'aperçu 2D et la génération qui suit, ou deux aperçus
+    qui ne diffèrent que par le cadre, la rose ou les filaments, ne recalculent pas les couches
+    (l'étape la plus longue de l'aperçu sur une grande commune)."""
+    key = (id(data), s.map.model_dump_json(), s.highlight.model_dump_json(),
+           json.dumps([ls.model_dump() for ls in s.layers], sort_keys=True))
+    hit = _LAYERS_CACHE.pop(key, None)
+    if hit is None or hit[0] is not data:
+        hit = (data, build_layers_2d(data, s))
+    _LAYERS_CACHE[key] = hit  # plus récent en dernier
+    while len(_LAYERS_CACHE) > MAX_LAYERS_EN_CACHE:
+        _LAYERS_CACHE.pop(next(iter(_LAYERS_CACHE)))
+    lay = hit[1]
+    # copie superficielle : les appelants ne modifient pas les géométries, seulement les listes
+    return Layers2D(lay.boundary, lay.scale, {k: list(v) for k, v in lay.layers.items()},
+                    list(lay.warnings))
+
+
 def preview2d(settings: Settings) -> Preview2D:
     data = get_commune(settings.insee)
     s = _complete(settings, data)
-    layers = build_layers_2d(data, s)
+    layers = _layers_2d(data, s)
     warnings = list(layers.warnings)
     rose_box = rose_center = None
     footprint = ground_footprint(layers, s)
@@ -223,7 +244,7 @@ def _assembled(scene: Scene, s: Settings) -> Scene:
 def generate(settings: Settings) -> GenerateResponse:
     data = get_commune(settings.insee)
     s = _complete(settings, data)
-    scene = build_scene(data, s, _terrain(data, s))
+    scene = build_scene(data, s, _terrain(data, s), layers=_layers_2d(data, s))
     # contrôle manifold, une seule fois, sur les maillages tels qu'exportés (soudés)
     nm = {f"{p.file}/{p.name}": count_non_manifold_edges(*_welded(p)) for p in scene.parts}
     bad = {k: v for k, v in nm.items() if v}

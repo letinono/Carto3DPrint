@@ -229,6 +229,15 @@ def _content(layers: Layers2D) -> BaseGeometry:
     return unary_union(geoms) if geoms else Polygon()
 
 
+def _covered_area(content: BaseGeometry, rect: Polygon) -> float:
+    """Aire de `content` dans le rectangle : clip_by_rect est bien plus rapide qu'une
+    intersection générale ; repli sur l'intersection si GEOS échoue (anneau dégénéré)."""
+    try:
+        return float(shapely.area(shapely.clip_by_rect(content, *rect.bounds)))
+    except shapely.errors.GEOSException:
+        return float(content.intersection(rect).area)
+
+
 def _box_of(shapes: RoseShapes, clearance: float) -> Polygon:
     minx, miny, maxx, maxy = shapes.all.bounds
     pad = clearance + PAD_MM
@@ -310,8 +319,8 @@ def place_rose(
         if ok.any():
             gx, gy, boxes = gx[ok], gy[ok], boxes[ok]
             content = _content(layers)
-            covered = shapely.area(shapely.intersection(boxes, content)) if not content.is_empty \
-                else np.zeros(len(boxes))
+            covered = np.array([_covered_area(content, b) for b in boxes]) \
+                if not content.is_empty else np.zeros(len(boxes))
             edge = shapely.distance(shapely.points(gx, gy), layers.boundary.exterior)
             cost = covered / (4 * hw * hh) + 0.004 * edge
             i = int(np.argmin(cost))
