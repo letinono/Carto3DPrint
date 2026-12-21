@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, useMap } from "react-leaflet";
 import { api, ApiError, type Preview2D } from "../api/client";
-import { geometryBounds } from "../lib/geo";
+import { geometryBounds, HIGHLIGHT_LAYER_ID } from "../lib/geo";
 import { useStore } from "../store";
 import { Alert, Attribution, useDebounced } from "./ui";
 
@@ -57,12 +57,14 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
     const buildingIds = new Set(info?.layers.filter((l) => l.group === "buildings").map((l) => l.id));
     for (const layer of preview.layers) {
       const color = colorOf(layer.id);
-      const isBuilding = buildingIds.has(layer.id);
+      // Le bâtiment mis en avant est renvoyé dans sa propre couche : il reste cliquable.
+      const isHighlight = layer.id === HIGHLIGHT_LAYER_ID;
+      const isBuilding = isHighlight || buildingIds.has(layer.id);
       L.geoJSON(layer.features as unknown as GeoJSON.GeoJsonObject[] as never, {
         coordsToLatLng: toLatLng,
         interactive: isBuilding,
         style: (f) => {
-          const sel = isBuilding && selected != null && f?.properties?.osm_id === selected;
+          const sel = isHighlight || (isBuilding && selected != null && f?.properties?.osm_id === selected);
           return sel
             ? { color: "#ff2bd6", weight: 3, fillColor: highlightColor, fillOpacity: 1 }
             : { color: color, weight: 0.4, fillColor: color, fillOpacity: 1 };
@@ -88,7 +90,11 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
 
     if (preview.rose_box) {
       const rb = preview.rose_box as Geom;
-      const poly = L.polygon(geomLatLngs(rb) as never, {
+      // En manuel, la zone est dessinée à la position demandée sans attendre le nouvel aperçu.
+      const center = preview.rose_center ?? [0, 0];
+      const target = manual ? (settings.rose.manual_xy_mm ?? center) : center;
+      const base = shift(geomLatLngs(rb), target[0] - center[0], target[1] - center[1]);
+      const poly = L.polygon(base as never, {
           color: "#1d6fd8",
         weight: 2,
         fillColor: "#1d6fd8",
@@ -96,7 +102,6 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
         interactive: manual,
       }).addTo(group);
       if (manual) {
-        const base = geomLatLngs(rb);
         poly.on("mouseover", () => map.getContainer().style.setProperty("cursor", "move"));
         poly.on("mouseout", () => map.getContainer().style.removeProperty("cursor"));
         poly.on("mousedown", (e: L.LeafletMouseEvent) => {
@@ -112,7 +117,8 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
             map.off("mousemove", move);
             map.off("mouseup", up);
             map.dragging.enable();
-            const c = preview.rose_center ?? settings.rose.manual_xy_mm ?? [0, 0];
+            if (last === start) return;
+            const c = target;
             setRose({
               placement: "manual",
               manual_xy_mm: [

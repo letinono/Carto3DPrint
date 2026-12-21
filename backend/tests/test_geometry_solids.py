@@ -201,3 +201,26 @@ def test_relief_sans_altitudes_avertit():
 
 def test_geometry_error_definie():
     assert issubclass(GeometryError, RuntimeError)
+
+
+@pytest.mark.parametrize("cy", [-100.0, -160.0])  # à cheval sur la carte, puis en dehors
+def test_rose_manuelle_hors_carte_cadre_agrandi(cy):
+    s = make_settings()
+    s.rose.placement = "manual"
+    s.rose.manual_xy_mm = (0.0, cy)
+    data = make_data(SQUARE)
+    sc = build_scene(data, s)
+    assert sc.rose_target == "frame"
+    by = parts_by_name(sc)
+    for p in sc.parts:
+        assert count_non_manifold_edges(p.vertices, p.faces) == 0, p.name
+    rose = np.vstack([p.vertices for p in sc.parts if p.file == "C"])
+    fond = by["cadre/fond"].vertices
+    # le cadre englobe la rose (avec la bordure autour)
+    assert fond[:, 1].min() < rose[:, 1].min() - 1.0
+    assert by["cadre/bordure"].vertices[:, 1].min() < rose[:, 1].min() - 1.0
+    # la carte ne passe pas sous la rose
+    sol = by["carte/sol"].vertices
+    x0, y0, x1, y1 = rose[:, 0].min(), rose[:, 1].min(), rose[:, 0].max(), rose[:, 1].max()
+    inside = (sol[:, 0] > x0) & (sol[:, 0] < x1) & (sol[:, 1] > y0) & (sol[:, 1] < y1)
+    assert not inside.any()

@@ -327,6 +327,28 @@
               }
             ],
             "title": "Insee"
+          },
+          "x_l93": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X L93"
+          },
+          "y_l93": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y L93"
           }
         },
         "type": "object",
@@ -1137,6 +1159,27 @@
               }
             ],
             "title": "Rose Center"
+          },
+          "origin_l93": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin L93"
           },
           "warnings": {
             "items": {
