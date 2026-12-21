@@ -2,12 +2,14 @@ import math
 
 from shapely.geometry import box
 
-from cartogen.geometry2d import build_layers_2d
+from cartogen.geometry2d import build_layers_2d, ground_footprint
 from cartogen.rose import (
     apply_rose_zone,
     find_font,
     frame_free_zone,
     place_rose,
+    rose_clears_map,
+    rose_footprint,
     rose_polygons,
     text_polygons,
 )
@@ -91,3 +93,24 @@ def test_zone_reservee_videe():
     for fs in out.layers.values():
         for f in fs:
             assert f.geom.intersection(p.box).area < 1e-6
+
+
+def test_placement_manuel_hors_carte_dans_le_cadre():
+    s = make_settings()
+    s.rose.placement = "manual"
+    s.rose.manual_xy_mm = (0.0, -160.0)  # sous la carte (carré de 200 mm)
+    lay = build_layers_2d(make_data(SQUARE), s)
+    p = place_rose(lay, s, "T")
+    assert p.target == "frame" and not p.warnings
+    # à cheval sur le bord : toujours dans le cadre, la carte sera échancrée
+    s.rose.manual_xy_mm = (0.0, -100.0)
+    p = place_rose(lay, s, "T")
+    assert p.target == "frame"
+    foot = ground_footprint(lay, s)
+    notched, w = rose_footprint(foot, p)
+    assert not w and not notched.buffer(-1e-6).intersects(p.box)
+    assert rose_clears_map(foot, p)
+    # sans cadre : reste dans la carte, avec un avertissement
+    s.frame.enabled = False
+    p = place_rose(lay, s, "T")
+    assert p.target == "map" and p.warnings

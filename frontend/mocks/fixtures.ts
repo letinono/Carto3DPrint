@@ -88,6 +88,7 @@ export function mockPreview(s: Settings): Preview2D {
     frame_outline: s.frame.enabled ? rect(-W / 2 - s.frame.margin_mm, -H / 2 - s.frame.margin_mm, W / 2 + s.frame.margin_mm, H / 2 + s.frame.margin_mm) : null,
     rose_box: s.rose.enabled ? rect(cx - r, cy - r / 1.5, cx + r, cy + r / 1.5) : null,
     rose_center: s.rose.enabled ? [cx, cy] : null,
+    origin_l93: [652000, 6862000],
     warnings: [],
   };
 }

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import httpx
+import numpy as np
 
 from .errors import DataError
+from .projection import to_l93
 from .schemas import AddressHit, CommuneSuggestion
 
 SEARCH_URL = "https://api-adresse.data.gouv.fr/search/"
@@ -68,12 +70,16 @@ def search_address(
         code = p.get("citycode")
         if not coords or (insee and str(code) != str(insee)):
             continue
+        lon, lat = float(coords[0]), float(coords[1])
+        x, y = to_l93(np.array([[lon, lat]]))[0]
         out.append(
             AddressHit(
                 label=p.get("label", ""),
-                lon=float(coords[0]),
-                lat=float(coords[1]),
+                lon=lon,
+                lat=lat,
                 insee=str(code) if code else None,
+                x_l93=float(x),
+                y_l93=float(y),
             )
         )
     return out

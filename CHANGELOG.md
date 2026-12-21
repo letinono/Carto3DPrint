@@ -17,6 +17,12 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Miroirs Overpass configurables (`CARTOGEN_OVERPASS_URLS`).
 
 ### Corrigé
+- Rose placée manuellement : la zone peut être posée n'importe où ; hors de la carte, elle est
+  logée dans le cadre, qui s'agrandit pour l'englober (la carte est échancrée si la zone la
+  chevauche). La zone reste à l'endroit déposé dans l'aperçu 2D au lieu de revenir en arrière.
+- Bâtiment mis en avant : affiché dans sa couleur et cliquable dans l'aperçu 2D (il apparaissait
+  en gris) ; l'adresse recherchée est située via Lambert 93, comme la carte, et tombe sur le bon
+  bâtiment.
 - Les réponses Overpass tronquées (délai ou mémoire dépassés, champ `remark`) ne sont
   plus acceptées ni mises en cache.
 - Réessais Overpass avec attente croissante et `Retry-After`, sans réessai inutile sur

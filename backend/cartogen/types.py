@@ -50,3 +50,4 @@ class PartMesh:
 class Scene:
     parts: list[PartMesh]
     warnings: list[str] = field(default_factory=list)
+    rose_target: str | None = None  # "frame" (rose logée dans le cadre A) ou "map" (carte B)

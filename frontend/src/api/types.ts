@@ -174,6 +174,10 @@ export interface components {
             lat: number;
             /** Insee */
             insee?: string | null;
+            /** X L93 */
+            x_l93?: number | null;
+            /** Y L93 */
+            y_l93?: number | null;
         };
         /** CommuneInfo */
         CommuneInfo: {
@@ -577,6 +581,11 @@ export interface components {
             } | null;
             /** Rose Center */
             rose_center?: [
+                number,
+                number
+            ] | null;
+            /** Origin L93 */
+            origin_l93?: [
                 number,
                 number
             ] | null;

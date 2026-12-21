@@ -55,6 +55,9 @@ def test_search_address_filtre_insee():
     r = geocode.search_address("1 rue A", insee="75056", client=client_for(h))
     assert [a.insee for a in r] == ["75056"]
     assert seen[0]["citycode"] == "75056"
+    # coordonnées Lambert 93 fournies pour situer l'adresse sur la carte
+    x, y = to_l93([2.0, 48.0])
+    assert (r[0].x_l93, r[0].y_l93) == pytest.approx((x, y))
     assert len(geocode.search_address("1 rue A", client=client_for(h))) == 2
 
 
