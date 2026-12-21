@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type AddressHit } from "../api/client";
-import { findBuildingAt, lonLatToMm } from "../lib/geo";
+import { addressToMm, findBuildingAt } from "../lib/geo";
 import { useStore } from "../store";
 import { Alert, FilamentSelect, NumberField, useDebounced } from "./ui";
 
@@ -46,7 +46,7 @@ export function HighlightSection() {
       setMsg({ kind: "warn", text: "Chargez d'abord la commune pour associer l'adresse à un bâtiment." });
       return;
     }
-    const [x, y] = lonLatToMm([hit.lon, hit.lat], info.center_lonlat, preview.scale_mm_per_m);
+    const [x, y] = addressToMm(hit, info, preview);
     setFocus([x, y]);
     const id = findBuildingAt(preview, info, x, y);
     if (id) {

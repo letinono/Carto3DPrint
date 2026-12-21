@@ -1,4 +1,7 @@
-import type { CommuneInfo, Preview2D } from "../api/client";
+import type { AddressHit, CommuneInfo, Preview2D } from "../api/client";
+
+/** Couche de l'aperçu 2D qui contient le bâtiment mis en avant (sorti de la couche des bâtiments). */
+export const HIGHLIGHT_LAYER_ID = "highlight";
 
 type Ring = number[][];
 
@@ -13,6 +16,17 @@ export function lonLatToMm(
   const xm = (lon - lon0) * 111_320 * Math.cos((lat0 * Math.PI) / 180);
   const ym = (lat - lat0) * 110_574;
   return [xm * scaleMmPerM, ym * scaleMmPerM];
+}
+
+/**
+ * Position (mm) d'une adresse sur la carte : exacte via Lambert 93 quand l'API la fournit
+ * (même projection et même origine que la carte), sinon approximation équirectangulaire.
+ */
+export function addressToMm(hit: AddressHit, info: CommuneInfo, preview: Preview2D): [number, number] {
+  const k = preview.scale_mm_per_m;
+  const o = preview.origin_l93;
+  if (o && hit.x_l93 != null && hit.y_l93 != null) return [(hit.x_l93 - o[0]) * k, (hit.y_l93 - o[1]) * k];
+  return lonLatToMm([hit.lon, hit.lat], info.center_lonlat, k);
 }
 
 function inRing(x: number, y: number, ring: Ring): boolean {
@@ -48,6 +62,7 @@ export function findBuildingAt(
   y: number,
 ): string | null {
   const ids = new Set(info.layers.filter((l) => l.group === "buildings").map((l) => l.id));
+  ids.add(HIGHLIGHT_LAYER_ID);
   for (const layer of preview.layers) {
     if (!ids.has(layer.id)) continue;
     for (const f of layer.features) {
