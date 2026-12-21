@@ -20,3 +20,11 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Bâtiment mis en avant : affiché dans sa couleur et cliquable dans l'aperçu 2D (il apparaissait
   en gris) ; l'adresse recherchée est située via Lambert 93, comme la carte, et tombe sur le bon
   bâtiment.
+- La zone de la rose se glisse directement dans l'aperçu 2D, même en placement automatique
+  (elle passe alors en manuel), et le déplacement se termine même si la souris est relâchée hors
+  de la carte.
+- L'aperçu 3D signale quand les réglages ont changé depuis la génération (bouton « Régénérer »).
+- Bâtiment mis en avant : sa hauteur se règle par rapport aux bâtiments voisins (moins de 1 cm
+  sur la carte) et non plus au plus haut de la commune, qui en faisait une tour.
+- `start.bat` reconstruit l'interface quand le code a changé (après `git pull`) ; avant, une
+  ancienne interface restait servie.
