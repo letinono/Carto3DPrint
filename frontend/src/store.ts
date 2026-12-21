@@ -38,6 +38,8 @@ export interface AppState {
   setFilamentDefaults: (f: Filament[]) => void;
   setCommune: (insee: string, name: string) => void;
   loadCommune: (force?: boolean) => Promise<void>;
+  /** Importe un fichier JSON Overpass pour la commune sélectionnée. */
+  importCommune: (file: Blob) => Promise<void>;
   setHighlight: (patch: Partial<HighlightSettings>) => void;
   selectBuilding: (osmId: string | null) => void;
   updateLayer: (id: string, patch: Partial<LayerSetting>) => void;
@@ -72,6 +74,28 @@ export const initialState = () => ({
 const errText = (e: unknown) =>
   e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Erreur inconnue.";
 
+/** Charge les infos d'une commune (Overpass ou import) et met à jour couches et état. */
+async function applyInfo(insee: string, fetchInfo: () => Promise<CommuneInfo>) {
+  useStore.setState({ load: { status: "loading", error: null } });
+  try {
+    const info = await fetchInfo();
+    if (useStore.getState().settings.insee !== insee) return; // commune changée entre-temps
+    useStore.setState((s) => {
+      const known = new Map(s.settings.layers.map((l) => [l.id, l]));
+      const fresh = layersFromCommune(info, s.settings.filaments);
+      // Conserve les réglages existants (préréglage rechargé) pour les couches connues.
+      const layers = fresh.map((l) => known.get(l.id) ?? l);
+      return {
+        info,
+        load: { status: "done", error: null },
+        settings: { ...s.settings, commune_name: info.name, layers },
+      };
+    });
+  } catch (e) {
+    useStore.setState({ load: { status: "error", error: errText(e) } });
+  }
+}
+
 export const useStore = create<AppState>((set, get) => ({
   ...initialState(),
 
@@ -96,24 +120,13 @@ export const useStore = create<AppState>((set, get) => ({
   loadCommune: async (force = false) => {
     const { insee } = get().settings;
     if (!insee) return;
-    set({ load: { status: "loading", error: null } });
-    try {
-      const info = await api.load(insee, force);
-      if (get().settings.insee !== insee) return; // commune changée entre-temps
-      set((s) => {
-        const known = new Map(s.settings.layers.map((l) => [l.id, l]));
-        const fresh = layersFromCommune(info, s.settings.filaments);
-        // Conserve les réglages existants (préréglage rechargé) pour les couches connues.
-        const layers = fresh.map((l) => known.get(l.id) ?? l);
-        return {
-          info,
-          load: { status: "done", error: null },
-          settings: { ...s.settings, commune_name: info.name, layers },
-        };
-      });
-    } catch (e) {
-      set({ load: { status: "error", error: errText(e) } });
-    }
+    await applyInfo(insee, () => api.load(insee, force));
+  },
+
+  importCommune: async (file) => {
+    const { insee } = get().settings;
+    if (!insee) return;
+    await applyInfo(insee, () => api.importFile(insee, file));
   },
 
   setHighlight: (patch) =>

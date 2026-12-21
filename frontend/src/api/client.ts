@@ -6,6 +6,7 @@ type S = components["schemas"];
 export type CommuneSuggestion = S["CommuneSuggestion"];
 export type AddressHit = S["AddressHit"];
 export type CommuneInfo = S["CommuneInfo"];
+export type ImportQuery = S["ImportQuery"];
 export type LayerInfo = S["LayerInfo"];
 export type LayerSetting = Omit<Required<S["LayerSetting"]>, "width_mm"> & { width_mm: number | null };
 export type Filament = Required<S["Filament"]>;
@@ -115,6 +116,14 @@ export const api = {
     ),
   load: (insee: string, force = false) =>
     request<CommuneInfo>(`/api/load/${encodeURIComponent(insee)}?force=${force}`, { method: "POST" }),
+  importQuery: (insee: string, signal?: AbortSignal) =>
+    request<ImportQuery>(`/api/import/${encodeURIComponent(insee)}/query`, { signal }),
+  importFile: (insee: string, file: Blob) =>
+    request<CommuneInfo>(`/api/import/${encodeURIComponent(insee)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: file,
+    }),
   filamentDefaults: () => request<Filament[]>("/api/filaments/defaults"),
   preview2d: (settings: Settings, signal?: AbortSignal) =>
     request<Preview2D>("/api/preview2d", json(settings, signal)),

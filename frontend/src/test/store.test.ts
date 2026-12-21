@@ -28,6 +28,16 @@ describe("store", () => {
     expect(s.load.error).toContain("Overpass");
   });
 
+  it("importe un fichier OSM et signale un fichier refusé", async () => {
+    useStore.getState().setCommune("93055", "Pantin");
+    await useStore.getState().importCommune(new Blob(["{}"]));
+    expect(useStore.getState().load.status).toBe("done");
+    expect(useStore.getState().settings.layers).toHaveLength(5);
+    useStore.getState().setCommune("00000", "Nulle part");
+    await useStore.getState().importCommune(new Blob(["{}"]));
+    expect(useStore.getState().load.error).toContain("INSEE 00000");
+  });
+
   it("signale un serveur injoignable", async () => {
     const fn = installMockFetch();
     fn.mockRejectedValue(new TypeError("fetch failed"));

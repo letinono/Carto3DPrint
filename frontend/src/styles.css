@@ -80,3 +80,6 @@ a.button { background: var(--accent); color: #fff; text-decoration: none; paddin
 
 .layer-opts > *, .layer-card * { min-width: 0; }
 .panel { overflow-x: hidden; }
+.import-osm > summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+.import-osm ol { padding-left: 18px; display: grid; gap: 6px; margin: 6px 0; }
+.import-osm textarea { width: 100%; font-family: monospace; font-size: 11px; }

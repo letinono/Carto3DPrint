@@ -158,6 +158,24 @@ export function handleMock(method: string, url: string, body?: unknown): MockRes
     if (insee === "00000") return { status: 502, body: { detail: "Overpass indisponible, réessayez plus tard." } };
     return { status: 200, body: { ...MOCK_INFO, insee } };
   }
+  if (method === "GET" && /^\/api\/import\/[^/]+\/query$/.test(p)) {
+    const insee = p.split("/")[3] ?? "";
+    const query = `[out:json];rel["ref:INSEE"="${insee}"];out geom;`;
+    return {
+      status: 200,
+      body: {
+        insee,
+        query,
+        overpass_turbo_url: `https://overpass-turbo.eu/?Q=${encodeURIComponent(query)}`,
+        download_urls: [`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`],
+      },
+    };
+  }
+  if (method === "POST" && p.startsWith("/api/import/")) {
+    const insee = p.split("/").pop() ?? "";
+    if (insee === "00000") return { status: 422, body: { detail: "Le fichier ne contient pas la frontière de la commune INSEE 00000." } };
+    return { status: 200, body: { ...MOCK_INFO, insee, from_cache: false } };
+  }
   if (method === "GET" && p === "/api/filaments/defaults") return { status: 200, body: MOCK_FILAMENTS };
   if (method === "POST" && p === "/api/preview2d") return { status: 200, body: mockPreview(body as Settings) };
   if (method === "POST" && p === "/api/generate") return { status: 200, body: mockGenerate(body as Settings) };

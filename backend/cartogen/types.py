@@ -23,6 +23,7 @@ class CommuneData:
     features: dict[str, list[Feature]]  # layer_id -> features (L93, m)
     center_lonlat: tuple[float, float]
     from_cache: bool = False
+    warning: str | None = None  # message à afficher (ex. repli sur l'ancien cache)
 
 
 @dataclass

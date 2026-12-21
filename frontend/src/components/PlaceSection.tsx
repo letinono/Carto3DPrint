@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type CommuneSuggestion } from "../api/client";
 import { useStore } from "../store";
+import { ImportOsm } from "./ImportOsm";
 import { Alert, useDebounced } from "./ui";
 
 export function PlaceSection() {
@@ -89,10 +90,11 @@ export function PlaceSection() {
       </button>
       {load.status === "loading" && (
         <Alert kind="info">
-          Chargement en cours : le premier chargement d'une commune peut prendre une à deux minutes.
+          Chargement en cours : le premier chargement d'une commune peut prendre une à deux minutes (plus si les serveurs Overpass sont saturés).
         </Alert>
       )}
       {load.status === "error" && <Alert>{load.error}</Alert>}
+      {info && load.status === "done" && info.warning && <Alert kind="warn">{info.warning}</Alert>}
       {info && load.status === "done" && (
         <p className="hint">
           {info.layers.length} couches détectées · emprise {Math.round(info.width_m)} × {Math.round(info.height_m)} m
@@ -102,6 +104,7 @@ export function PlaceSection() {
           </button>
         </p>
       )}
+      <ImportOsm />
     </div>
   );
 }

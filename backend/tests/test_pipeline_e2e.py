@@ -1,5 +1,6 @@
 """Bout en bout hors réseau : fixture OSM figée -> 3MF, GLB, PNG."""
 import io
+import json
 import zipfile
 
 import pytest
@@ -78,3 +79,26 @@ def test_purge_jobs(tmp_path, monkeypatch):
         (tmp_path / f"{i:012x}").mkdir()
     pipeline.purge_jobs(3)
     assert len(list(tmp_path.iterdir())) == 3
+
+
+def test_import_requete(client):
+    r = client.get("/api/import/99999/query")
+    assert r.status_code == 200
+    body = r.json()
+    assert '"ref:INSEE"="99999"' in body["query"]
+    assert body["overpass_turbo_url"].startswith("https://overpass-turbo.eu/")
+    assert client.get("/api/import/..%2Fx/query").status_code in (404, 422)
+
+
+def test_import_fichier_api(client, boundary_json, data_json, monkeypatch):
+    monkeypatch.setattr(pipeline, "_MEMORY", dict(pipeline._MEMORY))
+    fichier = {"elements": boundary_json["elements"] + data_json["elements"]}
+    r = client.post("/api/import/99999", content=json.dumps(fichier))
+    assert r.status_code == 200, r.text
+    assert r.json()["name"] == "Exemple-sur-Test" and r.json()["layers"]
+    assert "99999" in pipeline._MEMORY
+    # Fichier d'une autre commune : erreur 422 lisible.
+    r = client.post("/api/import/12345", content=json.dumps(fichier))
+    assert r.status_code == 422 and "INSEE 12345" in r.json()["detail"]
+    r = client.post("/api/import/99999", content=b"<osm/>")
+    assert r.status_code == 422 and "JSON" in r.json()["detail"]

@@ -1,15 +1,17 @@
 """API FastAPI de Cartogen."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import pipeline
+from . import osm, pipeline
 from .errors import DataError
 from .geocode import search_address, search_communes
 from .schemas import (
@@ -19,6 +21,7 @@ from .schemas import (
     CommuneSuggestion,
     Filament,
     GenerateResponse,
+    ImportQuery,
     Preview2D,
     Settings,
 )
@@ -26,6 +29,7 @@ from .solids import GeometryError
 
 log = logging.getLogger("cartogen")
 JOB_RE = re.compile(r"^[0-9a-f]{12}$")
+MAX_IMPORT_OCTETS = 500 * 1024 * 1024  # un export de grande ville pèse quelques centaines de Mo
 JOB_FILES = {"A_cadre.3mf", "B_carte.3mf", "C_rose.3mf", "scene.glb", "preview.png"}
 
 app = FastAPI(title="Cartogen", version="0.1.0")
@@ -58,6 +62,41 @@ def addresses(q: str, insee: str | None = None):
 @app.post("/api/load/{insee}", response_model=CommuneInfo)
 def load(insee: str, force: bool = False):
     return _guard(pipeline.commune_info, insee, force)
+
+
+@app.get("/api/import/{insee}/query", response_model=ImportQuery)
+def import_query(insee: str):
+    if not (insee.isalnum() and 4 <= len(insee) <= 5):
+        raise HTTPException(422, f"Code INSEE invalide : {insee!r}.")
+    turbo, downloads = osm.import_links(insee)
+    return ImportQuery(
+        insee=insee, query=osm.query_import(insee), overpass_turbo_url=turbo,
+        download_urls=downloads)
+
+
+@app.post("/api/import/{insee}", response_model=CommuneInfo)
+async def import_file(insee: str, request: Request):
+    """Corps de la requête : le fichier JSON Overpass brut."""
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf.extend(chunk)
+        if len(buf) > MAX_IMPORT_OCTETS:
+            raise HTTPException(413, "Fichier trop volumineux (500 Mo maximum).")
+    try:
+        raw = json.loads(bytes(buf))
+    except ValueError:
+        raise HTTPException(422, "Le fichier n'est pas un JSON valide.") from None
+    del buf
+
+    def run():
+        try:
+            return _guard(pipeline.import_commune_file, insee, raw)
+        except HTTPException as e:
+            if e.status_code == 502:  # DataError : ici, c'est le fichier qui est en cause
+                raise HTTPException(422, e.detail) from e
+            raise
+
+    return await run_in_threadpool(run)
 
 
 @app.get("/api/filaments/defaults", response_model=list[Filament])

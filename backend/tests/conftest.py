@@ -19,3 +19,14 @@ def data_json():
 @pytest.fixture(autouse=True)
 def cache_isolé(tmp_path, monkeypatch):
     monkeypatch.setenv("CARTOGEN_CACHE_DIR", str(tmp_path / "cache"))
+
+
+@pytest.fixture(autouse=True)
+def attentes_instantanees(monkeypatch):
+    """Les réessais Overpass n'attendent pas réellement pendant les tests."""
+    from cartogen import osm
+
+    attentes: list[float] = []
+    monkeypatch.setattr(osm, "_sleep", attentes.append)
+    monkeypatch.delenv("CARTOGEN_OVERPASS_URLS", raising=False)
+    return attentes

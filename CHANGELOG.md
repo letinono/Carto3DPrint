@@ -12,6 +12,9 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Interface web : recherche, couches, filaments, relief, cadre, rose, aperçu 2D/3D, export.
 - Scripts de démarrage Windows (`start.bat`).
 - Intégration continue GitHub Actions (lint, tests, build).
+- Import d'un fichier JSON Overpass (`POST /api/import/{insee}`), avec liens de
+  téléchargement direct et overpass-turbo (`GET /api/import/{insee}/query`).
+- Miroirs Overpass configurables (`CARTOGEN_OVERPASS_URLS`).
 
 ### Modifié
 - Génération environ 3 fois plus rapide sur les grandes communes (Bagnolet : ~51 s → ~15 s) et
@@ -36,3 +39,9 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   ancienne interface restait servie.
 - Les lignes à la largeur de la buse (chemins, voies de service) n'étaient plus coupées par
   morceaux dans les virages.
+- Les réponses Overpass tronquées (délai ou mémoire dépassés, champ `remark`) ne sont
+  plus acceptées ni mises en cache.
+- Réessais Overpass avec attente croissante et `Retry-After`, sans réessai inutile sur
+  403/400, et durée totale plafonnée à 8 minutes.
+- Messages d'erreur Overpass lisibles, par miroir ; repli sur l'ancien cache (avec
+  avertissement) quand un rechargement forcé échoue.

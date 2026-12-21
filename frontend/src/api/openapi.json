@@ -156,6 +156,85 @@
         }
       }
     },
+    "/api/import/{insee}/query": {
+      "get": {
+        "summary": "Import Query",
+        "operationId": "import_query_api_import__insee__query_get",
+        "parameters": [
+          {
+            "name": "insee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Insee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQuery"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/import/{insee}": {
+      "post": {
+        "summary": "Import File",
+        "description": "Corps de la requête : le fichier JSON Overpass brut.",
+        "operationId": "import_file_api_import__insee__post",
+        "parameters": [
+          {
+            "name": "insee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Insee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommuneInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/filaments/defaults": {
       "get": {
         "summary": "Filament Defaults",
@@ -401,6 +480,17 @@
           "from_cache": {
             "type": "boolean",
             "title": "From Cache"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           },
           "attribution": {
             "type": "string",
@@ -759,6 +849,38 @@
         },
         "type": "object",
         "title": "HighlightSettings"
+      },
+      "ImportQuery": {
+        "properties": {
+          "insee": {
+            "type": "string",
+            "title": "Insee"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "overpass_turbo_url": {
+            "type": "string",
+            "title": "Overpass Turbo Url"
+          },
+          "download_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Download Urls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insee",
+          "query",
+          "overpass_turbo_url",
+          "download_urls"
+        ],
+        "title": "ImportQuery",
+        "description": "Requête Overpass à lancer soi-même pour importer une commune hors de l'appli."
       },
       "LayerGeoJSON": {
         "properties": {
