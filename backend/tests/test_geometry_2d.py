@@ -124,9 +124,13 @@ def test_batiment_mis_en_avant():
     assert [f.props["osm_id"] for f in lay.layers["buildings"]] == ["way/1"]
     (h,) = lay.layers["highlight"]
     assert list(lay.layers)[-1] == "highlight"
-    tallest = max(f.props["height_mm"] for f in lay.layers["buildings"])
-    assert math.isclose(h.props["height_mm"], round_to_layer(tallest + 2.0))
+    # way/1 (20 m) est loin (70 mm) : la référence est le bâtiment lui-même
+    assert math.isclose(h.props["height_mm"], round_to_layer(round_to_layer(5 * 0.15) + 2.0))
     assert h.props["highlight"] is True
+    # un voisin plus haut à moins de 10 mm sert de référence
+    data.features["buildings"].append(Feature(box(560, 500, 600, 550), {"osm_id": "way/3", "height_m": 20}))
+    (h2,) = build_layers_2d(data, s).layers["highlight"]
+    assert math.isclose(h2.props["height_mm"], round_to_layer(20 * 0.15 + 2.0))
     # même emprise que le bâtiment dilaté
     assert math.isclose(h.geom.area, (50 * sc + 2 * s.map.building_dilation_mm) ** 2, rel_tol=1e-6)
 
@@ -155,3 +159,17 @@ def test_layer_setting_sans_donnees():
     s = make_settings()
     s.layers.append(LayerSetting(id="rail", filament="10401", priority=0))
     assert build_layers_2d(make_data(), s).layers["rail"] == []
+
+
+def test_ligne_largeur_buse_avec_virages_conservee():
+    """Une ligne à la largeur de la buse, avec virages, n'est pas mangée par l'ouverture."""
+    data = make_data(SQUARE)
+    s = make_settings()
+    s.layers[1].width_mm = s.map.nozzle_mm
+    zigzag = LineString([(100, 500), (300, 600), (500, 450), (700, 620), (900, 500)])
+    data.features["roads"] = [Feature(zigzag, {})]
+    lay = build_layers_2d(data, s)
+    road = _union(lay.layers["roads"])
+    assert road.geom_type == "Polygon"  # un seul morceau, sans coupure
+    scale = lay.scale
+    assert road.area >= 0.95 * zigzag.length * scale * s.map.nozzle_mm

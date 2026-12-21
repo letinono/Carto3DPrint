@@ -30,9 +30,11 @@ start.bat
 2. crée `.venv` et installe le backend (`pip install -e backend[dev]`) ;
 3. lance `npm install` dans `frontend/` ;
 4. télécharge puis convertit la police Great Vibes (`scripts/install_font.py`) ;
-5. construit `frontend/dist` s'il est absent ;
+5. construit `frontend/dist` s'il est absent ou si le code a changé depuis (après un `git pull`) ;
 6. ouvre `http://127.0.0.1:8000` et lance `uvicorn cartogen.api:app` (le port se règle avec
    `CARTOGEN_PORT`, voir `.env.example` : ce sont de simples variables d'environnement).
+
+Mise à jour : `git pull` puis `start.bat` (le frontend est reconstruit automatiquement).
 
 Développement : `cd frontend && npm run dev` (Vite) en parallèle du serveur FastAPI.
 
@@ -71,7 +73,7 @@ un encastrement d'au moins 0,6 mm est recommandé.
 - Très grandes communes : calcul long et fichiers lourds.
 - Le relief est une approximation lissée ; les bâtiments sont extrudés sans toitures détaillées.
 - Les 3MF ont été validés par des tests automatiques (structure, centrage, extrudeurs) mais pas encore ouverts dans toutes les versions de Bambu Studio : signalez tout écart via une issue.
-- Un 3MF de commune dense pèse plusieurs Mo et la génération prend ~1 à 2 minutes (Bagnolet : ~65 s sans relief).
+- Un 3MF de commune dense pèse plusieurs Mo et la génération prend de quelques secondes à environ une minute (Bagnolet : ~15 à 20 s sans relief).
 - Les miroirs Overpass publics sont parfois saturés (429, 504) ou bloquent une IP (403) : l'appli réessaie avec une attente croissante, bascule sur un autre miroir, rejette les réponses tronquées et abandonne après 8 min au total. Lors d'un « Recharger depuis OSM » raté, l'ancien cache est conservé. Les miroirs se règlent avec `CARTOGEN_OVERPASS_URLS`.
 - Le « repère de collage » de la rose est le logement creusé de 0,4 mm dans le cadre ou le sol.
 - Windows uniquement pour `start.bat` (le backend reste portable).

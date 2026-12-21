@@ -1,8 +1,10 @@
 """Orchestration : chargement de commune, aperçu 2D et génération complète."""
 from __future__ import annotations
 
+import logging
 import os
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from copy import copy
 from pathlib import Path
 
@@ -34,12 +36,17 @@ from .schemas import (
     Preview2D,
     Settings,
 )
-from .solids import build_scene, frame_outline
+from .solids import GeometryError, build_scene, frame_outline
 from .types import CommuneData, PartMesh, Scene
 
 ATTRIBUTION = "© les contributeurs OpenStreetMap, ODbL"
 _GROUP_FILAMENT = {"roads": "10401", "rail": "10401", "water": "11603", "vegetation": "30503"}
 _MEMORY: dict[str, CommuneData] = {}
+log = logging.getLogger("cartogen")
+# L'aperçu PNG ne sert qu'au téléchargement : il est calculé en tâche de fond après la réponse
+# de /api/generate, et `wait_preview_png` attend la fin du calcul si on le demande trop tôt.
+_PNG_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cartogen-png")
+_PNG_JOBS: dict[str, Future] = {}
 
 
 class PipelineError(RuntimeError):
@@ -191,11 +198,11 @@ def generate(settings: Settings) -> GenerateResponse:
     data = get_commune(settings.insee)
     s = _complete(settings, data)
     scene = build_scene(data, s, _terrain(data, s))
-    # contrôle manifold (déjà levé par solids ; recomptage indépendant)
+    # contrôle manifold, une seule fois, sur les maillages tels qu'exportés (soudés)
     nm = {f"{p.file}/{p.name}": count_non_manifold_edges(*_welded(p)) for p in scene.parts}
     bad = {k: v for k, v in nm.items() if v}
     if bad:
-        raise PipelineError(f"Arêtes non manifold détectées : {bad}")
+        raise GeometryError(f"Arêtes non manifold détectées : {bad}")
 
     purge_jobs(MAX_JOBS - 1)
     job = uuid.uuid4().hex[:12]
@@ -212,7 +219,7 @@ def generate(settings: Settings) -> GenerateResponse:
             files_urls[fid] = f"/api/jobs/{job}/{name}"
     asm = _assembled(scene, s)
     (jd / "scene.glb").write_bytes(scene_to_glb(asm, s.filaments))
-    (jd / "preview.png").write_bytes(render_png(asm, s.filaments))
+    _submit_png(job, jd / "preview.png", asm, s.filaments)
 
     slots = assign_slots(scene.parts)
     colors = {f.code: f.color for f in s.filaments}
@@ -232,9 +239,31 @@ def generate(settings: Settings) -> GenerateResponse:
         files_urls=files_urls, warnings=warnings, non_manifold_edges=nm, attribution=ATTRIBUTION)
 
 
+def _render_png_file(path: Path, scene: Scene, filaments) -> None:
+    try:
+        path.write_bytes(render_png(scene, filaments))
+    except Exception:
+        log.exception("Échec du rendu de l'aperçu PNG")
+        raise
+
+
+def _submit_png(job: str, path: Path, scene: Scene, filaments) -> None:
+    _PNG_JOBS[job] = _PNG_EXECUTOR.submit(_render_png_file, path, scene, list(filaments))
+    while len(_PNG_JOBS) > MAX_JOBS:
+        _PNG_JOBS.pop(next(iter(_PNG_JOBS)))
+
+
+def wait_preview_png(job: str, timeout: float = 120.0) -> None:
+    """Attend la fin du rendu en tâche de fond de l'aperçu PNG du job (s'il est en cours)."""
+    fut = _PNG_JOBS.get(job)
+    if fut is not None:
+        fut.result(timeout=timeout)
+
+
 def _welded(p: PartMesh):
     from .export3mf import weld_mesh
     return weld_mesh(p.vertices, p.faces)
 
 
-__all__ = ["DataError", "PipelineError", "commune_info", "generate", "output_dir", "preview2d"]
+__all__ = ["DataError", "PipelineError", "commune_info", "generate", "output_dir", "preview2d",
+           "wait_preview_png"]

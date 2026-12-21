@@ -99,38 +99,38 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
         weight: 2,
         fillColor: "#1d6fd8",
         fillOpacity: 0.18,
-        interactive: manual,
+        // Toujours déplaçable : la glisser passe la rose en placement manuel.
+        interactive: true,
       }).addTo(group);
-      if (manual) {
-        poly.on("mouseover", () => map.getContainer().style.setProperty("cursor", "move"));
-        poly.on("mouseout", () => map.getContainer().style.removeProperty("cursor"));
-        poly.on("mousedown", (e: L.LeafletMouseEvent) => {
-          L.DomEvent.stop(e);
-          map.dragging.disable();
-          const start = e.latlng;
-          let last = start;
-          const move = (ev: L.LeafletMouseEvent) => {
-            last = ev.latlng;
-            poly.setLatLngs(shift(base, last.lng - start.lng, last.lat - start.lat) as never);
-          };
-          const up = () => {
-            map.off("mousemove", move);
-            map.off("mouseup", up);
-            map.dragging.enable();
-            if (last === start) return;
-            const c = target;
-            setRose({
-              placement: "manual",
-              manual_xy_mm: [
-                Math.round((c[0] + last.lng - start.lng) * 100) / 100,
-                Math.round((c[1] + last.lat - start.lat) * 100) / 100,
-              ],
-            });
-          };
-          map.on("mousemove", move);
-          map.on("mouseup", up);
-        });
-      }
+      poly.on("mouseover", () => map.getContainer().style.setProperty("cursor", "move"));
+      poly.on("mouseout", () => map.getContainer().style.removeProperty("cursor"));
+      poly.on("mousedown", (e: L.LeafletMouseEvent) => {
+        L.DomEvent.stop(e);
+        map.dragging.disable();
+        const start = e.latlng;
+        let last = start;
+        const move = (ev: L.LeafletMouseEvent) => {
+          last = ev.latlng;
+          poly.setLatLngs(shift(base, last.lng - start.lng, last.lat - start.lat) as never);
+        };
+        // Relâché n'importe où (même hors de la carte) : on termine le déplacement.
+        const up = () => {
+          map.off("mousemove", move);
+          document.removeEventListener("mouseup", up);
+          map.dragging.enable();
+          if (last === start) return;
+          const c = target;
+          setRose({
+            placement: "manual",
+            manual_xy_mm: [
+              Math.round((c[0] + last.lng - start.lng) * 100) / 100,
+              Math.round((c[1] + last.lat - start.lat) * 100) / 100,
+            ],
+          });
+        };
+        map.on("mousemove", move);
+        document.addEventListener("mouseup", up);
+      });
     }
     return () => {
       group.remove();
