@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type AddressHit } from "../api/client";
-import { addressToMm, pickBuilding } from "../lib/geo";
+import { addressToMm, pickBuilding, STALE_SERVER_MSG } from "../lib/geo";
 import { useStore } from "../store";
 import { Alert, FilamentSelect, NumberField, useDebounced } from "./ui";
 
@@ -49,7 +49,17 @@ export function HighlightSection() {
     const [x, y] = addressToMm(hit, info, preview);
     setFocus([x, y]);
     // Point d'adresse : souvent sur la façade ou dans la rue, d'où la tolérance de 30 m.
-    const id = await pickBuilding(settings.insee, preview, info, x, y, 30);
+    if (hit.x_l93 == null || hit.y_l93 == null) {
+      setMsg({ kind: "error", text: STALE_SERVER_MSG });
+      return;
+    }
+    let id: string | null;
+    try {
+      id = await pickBuilding(settings.insee, preview, x, y, 30);
+    } catch (e) {
+      setMsg({ kind: "error", text: e instanceof ApiError ? e.message : "Recherche du bâtiment impossible." });
+      return;
+    }
     if (id) {
       setHighlight({ osm_id: id, address: hit.label });
       setMsg(null);

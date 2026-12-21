@@ -11,7 +11,8 @@ from collections.abc import Iterable
 import shapely
 from shapely import make_valid
 from shapely.affinity import affine_transform
-from shapely.geometry import MultiPolygon, Polygon
+from shapely.affinity import scale as affine_scale
+from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
@@ -21,6 +22,9 @@ from .types import CommuneData, Feature, Layers2D
 
 BUILDING_LAYER = "buildings"
 HIGHLIGHT_LAYER = "highlight"
+# Plus petite largeur du bâtiment mis en avant (mm imprimés) : sur une grande commune, une
+# maison ne fait qu'une fraction de mm et serait introuvable sur la carte.
+HIGHLIGHT_MIN_MM = 2.0
 HIGHLIGHT_NEIGHBOUR_MM = 10.0  # rayon (mm imprimés) des voisins servant de référence de hauteur
 _LINE_TYPES = {"LineString", "MultiLineString", "LinearRing"}
 # Segments par quart de cercle des buffers des lignes (shapely : 16 par défaut). Avec 4, le
@@ -118,6 +122,23 @@ def _layer_geometry(
     return unary_union(parts) if parts else Polygon()
 
 
+def _at_least(geom: BaseGeometry, min_mm: float, boundary: BaseGeometry) -> BaseGeometry:
+    """Agrandit `geom` autour de son centre pour que sa plus petite largeur atteigne `min_mm`."""
+    if geom.is_empty:
+        return geom
+    rect = geom.minimum_rotated_rectangle
+    xs, ys = rect.exterior.coords.xy if rect.geom_type == "Polygon" else ([0], [0])
+    sides = [math.dist((xs[i], ys[i]), (xs[i + 1], ys[i + 1])) for i in range(len(xs) - 1)]
+    short = min(sides) if sides else 0.0
+    if short >= min_mm:
+        return geom
+    if short < 1e-6:  # dégénéré : simple carré centré
+        c = geom.centroid
+        return box(c.x - min_mm / 2, c.y - min_mm / 2, c.x + min_mm / 2, c.y + min_mm / 2)
+    k = min_mm / short
+    return affine_scale(geom, k, k, origin=geom.centroid).intersection(boundary)
+
+
 def _building_height_mm(props: dict, settings: Settings) -> float:
     m = settings.map
     h_m = props.get("height_m")
@@ -129,9 +150,11 @@ def _building_height_mm(props: dict, settings: Settings) -> float:
 
 def _buildings(
     data: CommuneData, settings: Settings, scale: float, center: tuple[float, float],
-    boundary_mm: Polygon,
+    boundary_mm: Polygon, keep_id: str | None = None,
 ) -> list[Feature]:
-    """Bâtiments dilatés, hauteurs plafonnées et arrondies (avant priorités)."""
+    """Bâtiments dilatés, hauteurs plafonnées et arrondies (avant priorités).
+
+    `keep_id` : bâtiment conservé même s'il est trop petit pour la buse (mis en avant)."""
     m = settings.map
     out: list[Feature] = []
     shapely.prepare(boundary_mm)
@@ -142,7 +165,8 @@ def _buildings(
         g = make_valid(g).buffer(m.building_dilation_mm, join_style="mitre", mitre_limit=2.0)
         if not boundary_mm.contains(g):  # la plupart des bâtiments sont loin de la frontière
             g = g.intersection(boundary_mm)
-        g = _drop_small(g, m.nozzle_mm)
+        if keep_id is None or str(f.props.get("osm_id")) != keep_id:
+            g = _drop_small(g, m.nozzle_mm)
         if g.is_empty:
             continue
         props = dict(f.props)
@@ -202,15 +226,16 @@ def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
     warnings: list[str] = []
 
     # --- bâtiment mis en avant
-    all_buildings = _buildings(data, settings, scale, center, boundary)
-    highlight_feats: list[Feature] = []
     hid = settings.highlight.osm_id
+    all_buildings = _buildings(data, settings, scale, center, boundary,
+                               str(hid) if hid else None)
+    highlight_feats: list[Feature] = []
     if hid:
         match = [b for b in all_buildings if str(b.props.get("osm_id")) == str(hid)]
         if not match:
             warnings.append(f"Bâtiment mis en avant introuvable : {hid}")
         else:
-            geom = unary_union([b.geom for b in match])
+            geom = _at_least(unary_union([b.geom for b in match]), HIGHLIGHT_MIN_MM, boundary)
             # Référence = le plus haut des bâtiments voisins (et du bâtiment lui-même), pas de
             # toute la commune : sinon une tour lointaine en fait une tour à son tour.
             near = geom.buffer(HIGHLIGHT_NEIGHBOUR_MM)

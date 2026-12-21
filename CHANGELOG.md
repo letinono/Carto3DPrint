@@ -13,6 +13,11 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   automatique de la rose et le nettoyage des couches sont accélérés.
 
 ### Corrigé
+- Bâtiment mis en avant : agrandi à au moins 2 mm de large et jamais supprimé comme trop
+  petit, pour rester visible sur une grande commune (une maison y fait 0,15 mm).
+- Sélection d'un bâtiment : plus de repli silencieux sur l'ancien calcul (faux de plusieurs
+  centaines de mètres) quand le serveur n'est pas à jour ; un message demande de relancer
+  `start.bat`.
 - Bâtiment mis en avant : l'adresse et le clic choisissent le bâtiment d'après ses contours
   OSM réels (nouvelle route `/api/building_at`). En centre-ville d'une grande commune, les
   emprises élargies pour l'impression des maisons mitoyennes se recouvrent et l'adresse tombait
