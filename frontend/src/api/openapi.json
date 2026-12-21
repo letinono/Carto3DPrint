@@ -107,6 +107,74 @@
         }
       }
     },
+    "/api/building_at/{insee}": {
+      "get": {
+        "summary": "Building At",
+        "description": "Bâtiment au point (x, y) en Lambert 93 (commune déjà chargée).",
+        "operationId": "building_at_api_building_at__insee__get",
+        "parameters": [
+          {
+            "name": "insee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Insee"
+            }
+          },
+          {
+            "name": "x",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "X"
+            }
+          },
+          {
+            "name": "y",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Y"
+            }
+          },
+          {
+            "name": "max_dist_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 30.0,
+              "title": "Max Dist M"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingHit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/load/{insee}": {
       "post": {
         "summary": "Load",
@@ -437,6 +505,37 @@
           "lat"
         ],
         "title": "AddressHit"
+      },
+      "BuildingHit": {
+        "properties": {
+          "osm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Osm Id"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "osm_id"
+        ],
+        "title": "BuildingHit"
       },
       "CommuneInfo": {
         "properties": {

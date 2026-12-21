@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/building_at/{insee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Building At
+         * @description Bâtiment au point (x, y) en Lambert 93 (commune déjà chargée).
+         */
+        get: operations["building_at_api_building_at__insee__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/load/{insee}": {
         parameters: {
             query?: never;
@@ -178,6 +198,13 @@ export interface components {
             x_l93?: number | null;
             /** Y L93 */
             y_l93?: number | null;
+        };
+        /** BuildingHit */
+        BuildingHit: {
+            /** Osm Id */
+            osm_id: string | null;
+            /** Distance M */
+            distance_m?: number | null;
         };
         /** CommuneInfo */
         CommuneInfo: {
@@ -746,6 +773,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AddressHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    building_at_api_building_at__insee__get: {
+        parameters: {
+            query: {
+                x: number;
+                y: number;
+                max_dist_m?: number;
+            };
+            header?: never;
+            path: {
+                insee: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingHit"];
                 };
             };
             /** @description Validation Error */

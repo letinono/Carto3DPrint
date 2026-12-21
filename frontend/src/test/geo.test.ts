@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { addressToMm, findBuildingAt, HIGHLIGHT_LAYER_ID, lonLatToMm, pointInGeometry } from "../lib/geo";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "../api/client";
+import { addressToMm, findBuildingAt, HIGHLIGHT_LAYER_ID, lonLatToMm, pickBuilding, pointInGeometry } from "../lib/geo";
 import { MOCK_INFO, mockPreview } from "../../mocks/fixtures";
 import { defaultSettings } from "../lib/defaults";
 
@@ -41,5 +42,15 @@ describe("géométrie", () => {
     const [x, y] = addressToMm({ label: "x", lon: 2.4, lat: 48.894 }, MOCK_INFO, p);
     expect(x).toBeCloseTo(0);
     expect(y).toBeCloseTo(0);
+  });
+
+  it("demande le bâtiment au serveur en Lambert 93, avec repli sur l'aperçu", async () => {
+    const p = { ...mockPreview(defaultSettings()), scale_mm_per_m: 0.2, origin_l93: [652000, 6862000] as [number, number] };
+    const spy = vi.spyOn(api, "buildingAt").mockResolvedValueOnce({ osm_id: "way/9", distance_m: 0 });
+    expect(await pickBuilding("93055", p, MOCK_INFO, 20, -10, 30)).toBe("way/9");
+    expect(spy).toHaveBeenCalledWith("93055", 652100, 6861950, 30);
+    spy.mockRejectedValueOnce(new Error("hors ligne"));
+    expect(await pickBuilding("93055", p, MOCK_INFO, 500, 500, 30)).toBeNull();
+    spy.mockRestore();
   });
 });
