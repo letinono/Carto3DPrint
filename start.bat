@@ -29,11 +29,20 @@ if not exist "backend\cartogen\fonts\*.ttf" (
   ".venv\Scripts\python.exe" scripts\install_font.py || echo [AVERTISSEMENT] Police non installee : la rose utilisera une police de repli.
 )
 
-if not exist "frontend\dist\index.html" (
+rem Reconstruit le frontend quand le code a change (git pull) : version notee dans dist\.rev
+set "REV="
+for /f "delims=" %%r in ('git rev-parse HEAD 2^>nul') do set "REV=%%r"
+set "BUILT="
+if exist "frontend\dist\.rev" set /p BUILT=<"frontend\dist\.rev"
+set "REBUILD=1"
+if exist "frontend\dist\index.html" if defined REV if "%BUILT%"=="%REV%" set "REBUILD="
+if defined REBUILD (
   echo [5/5] Construction du frontend...
   pushd frontend
+  call npm install --no-audit --no-fund || (popd & echo [ERREUR] npm install a echoue. & pause & exit /b 1)
   call npm run build || (popd & echo [ERREUR] Build du frontend echoue. & pause & exit /b 1)
   popd
+  if defined REV (echo %REV%)>"frontend\dist\.rev"
 )
 
 echo Cartogen demarre sur http://127.0.0.1:%CARTOGEN_PORT% (Ctrl+C pour arreter)

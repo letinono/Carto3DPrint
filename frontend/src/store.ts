@@ -24,6 +24,8 @@ export interface AppState {
   info: CommuneInfo | null;
   load: { status: Status; error: string | null };
   generation: { status: Status; error: string | null; result: GenerateResponse | null };
+  /** Réglages utilisés pour la dernière génération (l'aperçu 3D est périmé s'ils ont changé). */
+  generatedFor: Settings | null;
   tab: "map" | "3d";
   /** Dernier aperçu 2D reçu (sert à retrouver un bâtiment depuis une adresse). */
   preview: Preview2D | null;
@@ -61,6 +63,7 @@ export const initialState = () => ({
     error: null as string | null,
     result: null as GenerateResponse | null,
   },
+  generatedFor: null as Settings | null,
   tab: "map" as const,
   preview: null as Preview2D | null,
   focus: null as [number, number] | null,
@@ -87,6 +90,7 @@ export const useStore = create<AppState>((set, get) => ({
       focus: null,
       load: { status: "idle", error: null },
       generation: { status: "idle", error: null, result: null },
+      generatedFor: null,
     })),
 
   loadCommune: async (force = false) => {
@@ -202,15 +206,17 @@ export const useStore = create<AppState>((set, get) => ({
       focus: null,
       load: { status: "idle", error: null },
       generation: { status: "idle", error: null, result: null },
+      generatedFor: null,
     }),
 
   apiSettings: () => toApiSettings(get().settings),
 
   generate: async () => {
     set({ generation: { status: "loading", error: null, result: null } });
+    const settings = get().settings;
     try {
       const result = await api.generate(get().apiSettings());
-      set({ generation: { status: "done", error: null, result }, tab: "3d" });
+      set({ generation: { status: "done", error: null, result }, generatedFor: settings, tab: "3d" });
     } catch (e) {
       set({ generation: { status: "error", error: errText(e), result: null } });
     }

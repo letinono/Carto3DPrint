@@ -64,6 +64,8 @@ export function PartToggles({
 export function Viewer3D() {
   const result = useStore((s) => s.generation.result);
   const status = useStore((s) => s.generation.status);
+  const stale = useStore((s) => s.generatedFor !== null && s.generatedFor !== s.settings);
+  const generate = useStore((s) => s.generate);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [zUp, setZUp] = useState(false);
 
@@ -90,6 +92,16 @@ export function Viewer3D() {
 
   return (
     <div className="viewer">
+      {stale && (
+        <div className="viewer-stale">
+          <Alert kind="warn">
+            Les réglages ont changé depuis la génération : cet aperçu 3D n'est plus à jour.{" "}
+            <button type="button" onClick={() => void generate()}>
+              Régénérer
+            </button>
+          </Alert>
+        </div>
+      )}
       <Boundary>
         <Canvas camera={{ position: [0, 150, 180], fov: 40 }} data-testid="canvas3d">
           <color attach="background" args={["#eceae4"]} />

@@ -6,7 +6,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 
 from cartogen.checks import count_non_manifold_edges
-from cartogen.geometry2d import build_layers_2d, ground_footprint
+from cartogen.geometry2d import build_layers_2d, ground_footprint, round_to_layer
 from cartogen.relief import Terrain
 from cartogen.schemas import Filament
 from cartogen.solids import GeometryError, build_scene
@@ -79,7 +79,9 @@ def test_batiment_mis_en_avant_plus_haut():
     sc = build_scene(make_data(), make_settings())
     hl = parts_by_name(sc)["carte/13103"].vertices[:, 2].max()
     others = max(p.vertices[:, 2].max() for p in sc.parts if p.file == "B" and p.name != "carte/13103")
-    assert hl == pytest.approx(others + 2.0, abs=0.05)
+    # référence = le plus haut des voisins (8 m), pas le plus haut de la commune (11 m)
+    expected = others - round_to_layer(11 * 0.15) + round_to_layer(8 * 0.15) + 2.0
+    assert hl == pytest.approx(expected, abs=0.05)
 
 
 def test_recouvrement_en_z_et_lateral():
