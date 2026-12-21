@@ -124,9 +124,13 @@ def test_batiment_mis_en_avant():
     assert [f.props["osm_id"] for f in lay.layers["buildings"]] == ["way/1"]
     (h,) = lay.layers["highlight"]
     assert list(lay.layers)[-1] == "highlight"
-    tallest = max(f.props["height_mm"] for f in lay.layers["buildings"])
-    assert math.isclose(h.props["height_mm"], round_to_layer(tallest + 2.0))
+    # way/1 (20 m) est loin (70 mm) : la référence est le bâtiment lui-même
+    assert math.isclose(h.props["height_mm"], round_to_layer(round_to_layer(5 * 0.15) + 2.0))
     assert h.props["highlight"] is True
+    # un voisin plus haut à moins de 10 mm sert de référence
+    data.features["buildings"].append(Feature(box(560, 500, 600, 550), {"osm_id": "way/3", "height_m": 20}))
+    (h2,) = build_layers_2d(data, s).layers["highlight"]
+    assert math.isclose(h2.props["height_mm"], round_to_layer(20 * 0.15 + 2.0))
     # même emprise que le bâtiment dilaté
     assert math.isclose(h.geom.area, (50 * sc + 2 * s.map.building_dilation_mm) ** 2, rel_tol=1e-6)
 

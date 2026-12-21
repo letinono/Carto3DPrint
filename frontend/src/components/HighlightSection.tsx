@@ -114,14 +114,14 @@ export function HighlightSection() {
         onChange={(filament) => setHighlight({ filament })}
       />
       <NumberField
-        label="Hauteur au-dessus du plus haut"
+        label="Hauteur au-dessus des voisins"
         value={h.extra_height_mm}
         min={0}
         step={0.5}
         unit="mm"
         onChange={(extra_height_mm) => setHighlight({ extra_height_mm })}
       />
-      <p className="hint">L'emprise du bâtiment reste identique.</p>
+      <p className="hint">Au-dessus du plus haut bâtiment voisin (à moins de 1 cm sur la carte). L'emprise du bâtiment reste identique.</p>
     </div>
   );
 }

@@ -135,6 +135,10 @@ describe("GenerateSection", () => {
     await act(loadPantin);
     await user.click(screen.getByRole("button", { name: "Générer" }));
     await waitFor(() => expect(useStore.getState().generation.status).toBe("done"));
+    // l'aperçu 3D est à jour, puis périmé dès qu'un réglage change (ex. rose déplacée)
+    expect(useStore.getState().generatedFor).toBe(useStore.getState().settings);
+    act(() => useStore.getState().setRose({ placement: "manual", manual_xy_mm: [10, 10] }));
+    expect(useStore.getState().generatedFor).not.toBe(useStore.getState().settings);
   });
 
   it("recharge un préréglage JSON et rejette un fichier invalide", async () => {

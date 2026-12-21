@@ -18,6 +18,7 @@ from .types import CommuneData, Feature, Layers2D
 
 BUILDING_LAYER = "buildings"
 HIGHLIGHT_LAYER = "highlight"
+HIGHLIGHT_NEIGHBOUR_MM = 10.0  # rayon (mm imprimés) des voisins servant de référence de hauteur
 _LINE_TYPES = {"LineString", "MultiLineString", "LinearRing"}
 
 
@@ -146,9 +147,13 @@ def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
         if not match:
             warnings.append(f"Bâtiment mis en avant introuvable : {hid}")
         else:
-            h_max = max(b.props["height_mm"] for b in all_buildings)
-            height = round_to_layer(h_max + settings.highlight.extra_height_mm, m.layer_height_mm)
             geom = unary_union([b.geom for b in match])
+            # Référence = le plus haut des bâtiments voisins (et du bâtiment lui-même), pas de
+            # toute la commune : sinon une tour lointaine en fait une tour à son tour.
+            near = geom.buffer(HIGHLIGHT_NEIGHBOUR_MM)
+            h_max = max(b.props["height_mm"] for b in all_buildings
+                        if str(b.props.get("osm_id")) == str(hid) or b.geom.intersects(near))
+            height = round_to_layer(h_max + settings.highlight.extra_height_mm, m.layer_height_mm)
             props = dict(match[0].props)
             props.update(height_mm=height, highlight=True)
             for p in polygons_of(geom):

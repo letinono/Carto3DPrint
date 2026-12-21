@@ -133,9 +133,10 @@ export function RoseSection() {
                   })
                 }
               />
-              <span>Manuel (glisser la zone dans la carte 2D)</span>
+              <span>Manuel (position choisie dans la carte 2D)</span>
             </label>
           </fieldset>
+          <p className="hint">Glissez la zone bleue dans la carte 2D pour placer la rose où vous voulez, même dans le cadre.</p>
         </>
       )}
     </div>

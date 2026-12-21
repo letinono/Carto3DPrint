@@ -30,9 +30,11 @@ start.bat
 2. crée `.venv` et installe le backend (`pip install -e backend[dev]`) ;
 3. lance `npm install` dans `frontend/` ;
 4. télécharge puis convertit la police Great Vibes (`scripts/install_font.py`) ;
-5. construit `frontend/dist` s'il est absent ;
+5. construit `frontend/dist` s'il est absent ou si le code a changé depuis (après un `git pull`) ;
 6. ouvre `http://127.0.0.1:8000` et lance `uvicorn cartogen.api:app` (le port se règle avec
    `CARTOGEN_PORT`, voir `.env.example` : ce sont de simples variables d'environnement).
+
+Mise à jour : `git pull` puis `start.bat` (le frontend est reconstruit automatiquement).
 
 Développement : `cd frontend && npm run dev` (Vite) en parallèle du serveur FastAPI.
 
