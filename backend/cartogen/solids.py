@@ -13,8 +13,8 @@ from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
-from .checks import count_non_manifold_edges
 from .geometry2d import (
+    ARC_SEGMENTS,
     BUILDING_LAYER,
     HIGHLIGHT_LAYER,
     build_layers_2d,
@@ -36,7 +36,8 @@ OPEN = 1.0  # dépassement au-dessus du sol pour les découpes (poches ouvertes)
 
 
 class GeometryError(RuntimeError):
-    """Maillage invalide (non manifold, vide…) lors de la construction des solides."""
+    """Maillage invalide lors de la construction des solides (le contrôle non manifold est
+    fait une seule fois, sur les maillages exportés, dans `pipeline.generate`)."""
 
 
 # ----------------------------------------------------------------------- utilitaires
@@ -148,9 +149,6 @@ def _to_part(file: str, name: str, filament: str, m: Manifold) -> PartMesh | Non
     f = np.array(mesh.tri_verts, dtype=np.int64)
     if len(f) == 0:
         return None
-    bad = count_non_manifold_edges(v, f)
-    if bad:
-        raise GeometryError(f"Pièce « {name} » : {bad} arêtes non manifold")
     return PartMesh(file, name, filament, v, f)  # type: ignore[arg-type]
 
 
@@ -247,7 +245,7 @@ def build_scene(
                 by_h.setdefault(h, []).append(f)
             region = unary_union([f.geom for f in feats])
             if not same:
-                pockets.append(bld.band(region.buffer(-OVERLAP_MM), -d, OPEN))
+                pockets.append(bld.band(region.buffer(-OVERLAP_MM, quad_segs=ARC_SEGMENTS), -d, OPEN))
             for h, fl in by_h.items():
                 g = unary_union([f.geom for f in fl])
                 lo = -OVERLAP_MM if same else -d - OVERLAP_MM
@@ -257,12 +255,12 @@ def build_scene(
         if mode == "flush":
             if same:
                 continue
-            pockets.append(bld.band(region.buffer(-OVERLAP_MM), -d, OPEN))
+            pockets.append(bld.band(region.buffer(-OVERLAP_MM, quad_segs=ARC_SEGMENTS), -d, OPEN))
             pieces.setdefault(fil, []).append(bld.band(region, -d - OVERLAP_MM, 0.0))
         else:  # recessed
             fill = 0.0 if same else max(2 * lh, 0.4)
             fill = min(fill, max(0.0, T - lh - d))
-            pockets.append(bld.band(region.buffer(-OVERLAP_MM), -(d + fill), OPEN))
+            pockets.append(bld.band(region.buffer(-OVERLAP_MM, quad_segs=ARC_SEGMENTS), -(d + fill), OPEN))
             if fill > 0:
                 pieces.setdefault(fil, []).append(
                     bld.band(region, -(d + fill) - OVERLAP_MM, -d)
@@ -291,7 +289,7 @@ def build_scene(
     if fs.enabled:
         base = fs.base_thickness_mm
         wall_top = terr.max_height_mm + fs.border_height_mm
-        logement = footprint.buffer(fs.clearance_mm)
+        logement = footprint.buffer(fs.clearance_mm, quad_segs=ARC_SEGMENTS)
         outer = frame_outline(footprint, settings)
         zone = outer.difference(footprint if fs.minimal_material else box(*footprint.bounds))
         plate = outer.difference(logement)

@@ -12,3 +12,13 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Interface web : recherche, couches, filaments, relief, cadre, rose, aperçu 2D/3D, export.
 - Scripts de démarrage Windows (`start.bat`).
 - Intégration continue GitHub Actions (lint, tests, build).
+
+### Modifié
+- Génération environ 3 fois plus rapide sur les grandes communes (Bagnolet : ~51 s → ~15 s) et
+  3MF de la carte 3 fois plus léger : arcs des lignes à 4 segments par quart de cercle,
+  simplification des couches 2D à 0,02 mm, aperçu PNG calculé en tâche de fond, contrôle
+  non manifold unique et plus rapide.
+
+### Corrigé
+- Les lignes à la largeur de la buse (chemins, voies de service) n'étaient plus coupées par
+  morceaux dans les virages.

@@ -79,6 +79,8 @@ def generate(settings: Settings):
 def job_file(job_id: str, name: str):
     if not JOB_RE.match(job_id) or name not in JOB_FILES:
         raise HTTPException(400, "Nom invalide")
+    if name == "preview.png":
+        _guard(pipeline.wait_preview_png, job_id)
     p = pipeline.output_dir() / job_id / name
     if not p.is_file():
         raise HTTPException(404, "Fichier introuvable")
