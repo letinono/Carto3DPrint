@@ -12,6 +12,12 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   et la génération, le découpage par priorité passe par un index spatial, le placement
   automatique de la rose et le nettoyage des couches sont accélérés.
 
+### Corrigé
+- Bâtiment mis en avant : l'adresse et le clic choisissent le bâtiment d'après ses contours
+  OSM réels (nouvelle route `/api/building_at`). En centre-ville d'une grande commune, les
+  emprises élargies pour l'impression des maisons mitoyennes se recouvrent et l'adresse tombait
+  sur une voisine. Un point d'adresse dans la rue prend le bâtiment le plus proche (30 m).
+
 ## [0.1.0] - 2026-12-21
 
 Première version publique : génération de cartes 3D multicolores de communes

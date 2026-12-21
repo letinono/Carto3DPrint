@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type AddressHit } from "../api/client";
-import { addressToMm, findBuildingAt } from "../lib/geo";
+import { addressToMm, pickBuilding } from "../lib/geo";
 import { useStore } from "../store";
 import { Alert, FilamentSelect, NumberField, useDebounced } from "./ui";
 
@@ -38,7 +38,7 @@ export function HighlightSection() {
     return () => ctl.abort();
   }, [debounced, settings.insee, h.address]);
 
-  const pick = (hit: AddressHit) => {
+  const pick = async (hit: AddressHit) => {
     setHits([]);
     setQuery(hit.label);
     if (!info || !preview) {
@@ -48,7 +48,8 @@ export function HighlightSection() {
     }
     const [x, y] = addressToMm(hit, info, preview);
     setFocus([x, y]);
-    const id = findBuildingAt(preview, info, x, y);
+    // Point d'adresse : souvent sur la façade ou dans la rue, d'où la tolérance de 30 m.
+    const id = await pickBuilding(settings.insee, preview, info, x, y, 30);
     if (id) {
       setHighlight({ osm_id: id, address: hit.label });
       setMsg(null);
@@ -76,7 +77,7 @@ export function HighlightSection() {
         <ul className="suggestions" role="listbox">
           {hits.map((a) => (
             <li key={`${a.label}-${a.lon}`} role="option" aria-selected={false}>
-              <button type="button" onClick={() => pick(a)}>
+              <button type="button" onClick={() => void pick(a)}>
                 {a.label}
               </button>
             </li>

@@ -17,6 +17,7 @@ from .geocode import search_address, search_communes
 from .schemas import (
     DEFAULT_FILAMENTS,
     AddressHit,
+    BuildingHit,
     CommuneInfo,
     CommuneSuggestion,
     Filament,
@@ -57,6 +58,12 @@ def communes(q: str):
 @app.get("/api/addresses", response_model=list[AddressHit])
 def addresses(q: str, insee: str | None = None):
     return _guard(search_address, q, insee)
+
+
+@app.get("/api/building_at/{insee}", response_model=BuildingHit)
+def building_at(insee: str, x: float, y: float, max_dist_m: float = 30.0):
+    """Bâtiment au point (x, y) en Lambert 93 (commune déjà chargée)."""
+    return _guard(pipeline.building_at, insee, x, y, max_dist_m)
 
 
 @app.post("/api/load/{insee}", response_model=CommuneInfo)

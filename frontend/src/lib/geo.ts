@@ -1,4 +1,4 @@
-import type { AddressHit, CommuneInfo, Preview2D } from "../api/client";
+import { api, type AddressHit, type CommuneInfo, type Preview2D } from "../api/client";
 
 /** Couche de l'aperçu 2D qui contient le bâtiment mis en avant (sorti de la couche des bâtiments). */
 export const HIGHLIGHT_LAYER_ID = "highlight";
@@ -84,4 +84,29 @@ export function geometryBounds(geom: { coordinates?: unknown }): [number, number
   };
   walk(geom.coordinates);
   return b;
+}
+
+/**
+ * osm_id du bâtiment au point (mm carte), d'après les contours OSM réels côté serveur : les
+ * emprises de l'aperçu sont élargies pour l'impression et, en centre-ville, celles de maisons
+ * mitoyennes se recouvrent. Repli sur l'aperçu si le serveur ne répond pas.
+ */
+export async function pickBuilding(
+  insee: string,
+  preview: Preview2D,
+  info: CommuneInfo,
+  x: number,
+  y: number,
+  maxDistM: number,
+): Promise<string | null> {
+  const o = preview.origin_l93;
+  if (o) {
+    const k = preview.scale_mm_per_m;
+    try {
+      return (await api.buildingAt(insee, o[0] + x / k, o[1] + y / k, maxDistM)).osm_id;
+    } catch {
+      /* repli ci-dessous */
+    }
+  }
+  return findBuildingAt(preview, info, x, y);
 }

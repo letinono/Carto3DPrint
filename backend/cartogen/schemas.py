@@ -74,6 +74,11 @@ class CommuneInfo(BaseModel):
     attribution: str = "© les contributeurs OpenStreetMap, ODbL"
 
 
+class BuildingHit(BaseModel):
+    osm_id: str | None  # bâtiment OSM au point demandé, None si aucun assez proche
+    distance_m: float | None = None  # 0 si le point est dans le bâtiment
+
+
 class ImportQuery(BaseModel):
     """Requête Overpass à lancer soi-même pour importer une commune hors de l'appli."""
 

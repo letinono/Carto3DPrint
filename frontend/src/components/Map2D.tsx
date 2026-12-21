@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, useMap } from "react-leaflet";
 import { api, ApiError, type Preview2D } from "../api/client";
-import { geometryBounds, HIGHLIGHT_LAYER_ID } from "../lib/geo";
+import { geometryBounds, HIGHLIGHT_LAYER_ID, pickBuilding } from "../lib/geo";
 import { useStore } from "../store";
 import { Alert, Attribution, useDebounced } from "./ui";
 
@@ -32,6 +32,7 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
   const setRose = useStore((s) => s.setRose);
   const focus = useStore((s) => s.focus);
   const fitted = useRef<string | null>(null);
+  const draggedAt = useRef(0);
 
   const colorOf = useMemo(() => {
     const byFil = new Map(settings.filaments.map((f) => [f.code, f.color]));
@@ -62,20 +63,12 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
       const isBuilding = isHighlight || buildingIds.has(layer.id);
       L.geoJSON(layer.features as unknown as GeoJSON.GeoJsonObject[] as never, {
         coordsToLatLng: toLatLng,
-        interactive: isBuilding,
+        interactive: false,
         style: (f) => {
           const sel = isHighlight || (isBuilding && selected != null && f?.properties?.osm_id === selected);
           return sel
             ? { color: "#ff2bd6", weight: 3, fillColor: highlightColor, fillOpacity: 1 }
             : { color: color, weight: 0.4, fillColor: color, fillOpacity: 1 };
-        },
-        onEachFeature: (f, l) => {
-          if (!isBuilding) return;
-          l.on("click", (e) => {
-            L.DomEvent.stopPropagation(e);
-            const id = f.properties?.osm_id;
-            if (typeof id === "string") selectBuilding(id === selected ? null : id);
-          });
         },
       }).addTo(group);
     }
@@ -102,6 +95,7 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
         // Toujours déplaçable : la glisser passe la rose en placement manuel.
         interactive: true,
       }).addTo(group);
+      poly.on("click", (e: L.LeafletMouseEvent) => L.DomEvent.stopPropagation(e));
       poly.on("mouseover", () => map.getContainer().style.setProperty("cursor", "move"));
       poly.on("mouseout", () => map.getContainer().style.removeProperty("cursor"));
       poly.on("mousedown", (e: L.LeafletMouseEvent) => {
@@ -119,6 +113,7 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
           document.removeEventListener("mouseup", up);
           map.dragging.enable();
           if (last === start) return;
+          draggedAt.current = Date.now();
           const c = target;
           setRose({
             placement: "manual",
@@ -132,10 +127,21 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
         document.addEventListener("mouseup", up);
       });
     }
+    // Clic : bâtiment le plus proche selon les contours OSM réels (tolérance ~6 px à l'écran).
+    const onClick = (e: L.LeafletMouseEvent) => {
+      if (!info || Date.now() - draggedAt.current < 400) return; // fin d'un glisser de la rose
+      const tolMm = 6 / 2 ** map.getZoom();
+      const maxDist = Math.min(2000, Math.max(3, tolMm / preview.scale_mm_per_m));
+      void pickBuilding(settings.insee, preview, info, e.latlng.lng, e.latlng.lat, maxDist).then((id) => {
+        if (id) selectBuilding(id === selected ? null : id);
+      });
+    };
+    map.on("click", onClick);
     return () => {
+      map.off("click", onClick);
       group.remove();
     };
-  }, [map, preview, colorOf, selected, highlightColor, info, manual, selectBuilding, setRose, settings.rose.manual_xy_mm]);
+  }, [map, preview, colorOf, selected, highlightColor, info, manual, selectBuilding, setRose, settings.rose.manual_xy_mm, settings.insee]);
 
   // Cadrage initial par commune.
   useEffect(() => {

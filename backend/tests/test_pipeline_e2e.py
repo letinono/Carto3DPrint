@@ -120,3 +120,19 @@ def test_couches_2d_en_cache_entre_apercu_et_generation(client, monkeypatch):
     s.map.building_dilation_mm = 0.2
     assert client.post("/api/preview2d", json=s.model_dump()).status_code == 200
     assert len(calls) == 2
+
+
+def test_batiment_au_point(client):
+    # way/102 et way/103 sont voisins : chaque point tombe dans le bon, d'après les contours OSM
+    r = client.get("/api/building_at/00000", params={"x": 700152, "y": 6600106})
+    assert r.status_code == 200 and r.json() == {"osm_id": "way/102", "distance_m": 0.0}
+    r = client.get("/api/building_at/00000", params={"x": 700189, "y": 6600109})
+    assert r.json()["osm_id"] == "way/103"
+    # dans la rue, à quelques mètres : le bâtiment le plus proche
+    near = client.get("/api/building_at/00000", params={"x": 700152, "y": 6600125}).json()
+    assert near["osm_id"] == "way/102" and 0 < near["distance_m"] < 30
+    # trop loin
+    r = client.get("/api/building_at/00000", params={"x": 700152, "y": 6600400})
+    assert r.json()["osm_id"] is None
+    assert client.get("/api/building_at/00000",
+                      params={"x": 0, "y": 0, "max_dist_m": 0}).status_code == 422
