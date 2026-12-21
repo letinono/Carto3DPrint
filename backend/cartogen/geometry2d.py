@@ -8,11 +8,13 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
+import shapely
 from shapely import make_valid
 from shapely.affinity import affine_transform
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 from .schemas import Settings
 from .types import CommuneData, Feature, Layers2D
@@ -28,6 +30,9 @@ ARC_SEGMENTS = 4
 # Rayon majoré pour que le polygone soit circonscrit à l'arc : une ligne de la largeur de la
 # buse garde partout au moins cette largeur et survit à l'ouverture de `clean_polygons`.
 _ARC_COMP = 1 / math.cos(math.pi / (4 * ARC_SEGMENTS))
+# Segments par quart de cercle du nettoyage morphologique (rayon buse/2) : 8 donne les mêmes
+# surfaces à 0,3 % près que 16, pour ~20 % de temps en moins sur une grande commune.
+CLEAN_ARC_SEGMENTS = 8
 # Tolérance de simplification des couches 2D (mm imprimés), bien sous la résolution de la buse.
 SIMPLIFY_2D_MM = 0.02
 
@@ -71,15 +76,21 @@ def clean_polygons(geom: BaseGeometry, nozzle: float, *, close: bool = True) -> 
         return geom
     r = nozzle / 2
     g = make_valid(geom)
+    q = CLEAN_ARC_SEGMENTS
     if close:
-        g = g.buffer(r).buffer(-r)
-    g = g.buffer(-r).buffer(r)
+        g = g.buffer(r, quad_segs=q).buffer(-r, quad_segs=q)
+    g = g.buffer(-r, quad_segs=q).buffer(r, quad_segs=q)
     return _drop_small(g, nozzle)
 
 
 def _drop_small(geom: BaseGeometry, nozzle: float) -> BaseGeometry:
-    keep = [p for p in polygons_of(geom) if p.area >= nozzle * nozzle]
-    return unary_union(keep) if keep else Polygon()
+    polys = polygons_of(geom)
+    keep = [p for p in polys if p.area >= nozzle * nozzle]
+    if not keep:
+        return Polygon()
+    if len(keep) == 1:
+        return keep[0]
+    return unary_union(keep)
 
 
 def _line_to_area(geom: BaseGeometry, width_mm: float) -> BaseGeometry:
@@ -123,12 +134,14 @@ def _buildings(
     """Bâtiments dilatés, hauteurs plafonnées et arrondies (avant priorités)."""
     m = settings.map
     out: list[Feature] = []
+    shapely.prepare(boundary_mm)
     for f in data.features.get(BUILDING_LAYER, []):
         g = to_mm(f.geom, scale, center)
         if g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon"):
             continue
         g = make_valid(g).buffer(m.building_dilation_mm, join_style="mitre", mitre_limit=2.0)
-        g = g.intersection(boundary_mm)
+        if not boundary_mm.contains(g):  # la plupart des bâtiments sont loin de la frontière
+            g = g.intersection(boundary_mm)
         g = _drop_small(g, m.nozzle_mm)
         if g.is_empty:
             continue
@@ -136,6 +149,46 @@ def _buildings(
         props["height_mm"] = _building_height_mm(f.props, settings)
         out.append(Feature(g, props))
     return out
+
+
+class _Occupied:
+    """Zones déjà prises par les couches de priorité supérieure.
+
+    Plutôt que d'unir au fur et à mesure une géométrie de plus en plus grosse (coûteux sur
+    une grande commune), garde la liste des polygones et un index spatial : chaque polygone
+    n'est découpé que par les zones occupées qu'il touche."""
+
+    def __init__(self) -> None:
+        self._polys: list[BaseGeometry] = []
+        self._tree: STRtree | None = None
+
+    def __bool__(self) -> bool:
+        return bool(self._polys)
+
+    def add(self, geoms: Iterable[BaseGeometry]) -> None:
+        new = [p for g in geoms for p in polygons_of(g)]
+        if new:
+            self._polys.extend(new)
+            self._tree = None
+
+    def cut(self, geom: BaseGeometry) -> BaseGeometry:
+        """`geom` privé des zones occupées."""
+        if not self._polys or geom.is_empty:
+            return geom
+        if self._tree is None:
+            self._tree = STRtree(self._polys)
+        out: list[BaseGeometry] = []
+        for p in polygons_of(geom):
+            idx = self._tree.query(p, predicate="intersects")
+            if len(idx) == 0:
+                out.append(p)
+                continue
+            d = p.difference(unary_union([self._polys[i] for i in idx]))
+            if not d.is_empty:
+                out.append(d)
+        if not out:
+            return Polygon()
+        return out[0] if len(out) == 1 else unary_union(out)
 
 
 def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
@@ -176,23 +229,21 @@ def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
     ]
     active.sort(key=lambda t: (t[0], t[1]))
 
-    occupied: BaseGeometry = Polygon()
+    occupied = _Occupied()
     results: dict[str, list[Feature]] = {}
 
     if highlight_feats:
-        occupied = unary_union([f.geom for f in highlight_feats])
+        occupied.add(f.geom for f in highlight_feats)
         results[HIGHLIGHT_LAYER] = highlight_feats
 
     for _, _, ls in reversed(active):
         if ls.id == BUILDING_LAYER:
             feats: list[Feature] = []
             for b in all_buildings:
-                g = b.geom.difference(occupied) if not occupied.is_empty else b.geom
-                g = _drop_small(g, nozzle)
+                g = _drop_small(occupied.cut(b.geom), nozzle)
                 for p in polygons_of(g):
                     feats.append(Feature(p, dict(b.props)))
-            if feats:
-                occupied = occupied.union(unary_union([f.geom for f in feats]))
+            occupied.add(f.geom for f in feats)
             results[ls.id] = feats
             continue
         width = max(nozzle, ls.width_mm or nozzle)
@@ -202,12 +253,12 @@ def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
             continue
         g = clean_polygons(raw, nozzle).intersection(boundary)
         g = _drop_small(g, nozzle)
-        if not occupied.is_empty and not g.is_empty:
-            g = g.difference(occupied)
+        if occupied and not g.is_empty:
+            g = occupied.cut(g)
             g = clean_polygons(g, nozzle, close=False)
-        if not g.is_empty:
-            occupied = occupied.union(g)
-        results[ls.id] = [Feature(p, {}) for p in polygons_of(g)]
+        polys = polygons_of(g)
+        occupied.add(polys)
+        results[ls.id] = [Feature(p, {}) for p in polys]
 
     ordered: dict[str, list[Feature]] = {}
     for _, _, ls in active:

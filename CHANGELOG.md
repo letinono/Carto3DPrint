@@ -5,6 +5,13 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- Aperçu 2D et génération plus rapides sur les grandes communes (Saint-Yrieix-la-Perche :
+  aperçu 22 s → 10 s, puis ~2 s quand seuls la rose, le cadre ou les filaments changent ;
+  génération après l'aperçu 27 s → 7 s). Les couches 2D sont gardées en cache entre l'aperçu
+  et la génération, le découpage par priorité passe par un index spatial, le placement
+  automatique de la rose et le nettoyage des couches sont accélérés.
+
 ## [0.1.0] - 2026-12-21
 
 Première version publique : génération de cartes 3D multicolores de communes

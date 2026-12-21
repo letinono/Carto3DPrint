@@ -26,7 +26,7 @@ from .geometry2d import (
 from .relief import Terrain
 from .rose import RosePlacement, apply_rose_zone, place_rose, rose_clears_map, rose_footprint
 from .schemas import LayerSetting, Settings
-from .types import CommuneData, Feature, PartMesh, Scene
+from .types import CommuneData, Feature, Layers2D, PartMesh, Scene
 
 OVERLAP_MM = 0.05  # recouvrement latéral et en Z entre pièces de filaments différents
 WALL_MM = 2.0  # largeur de la bordure du cadre
@@ -190,13 +190,17 @@ def frame_outline(
 
 
 def build_scene(
-    data: CommuneData, settings: Settings, terrain: Terrain | None = None
+    data: CommuneData, settings: Settings, terrain: Terrain | None = None,
+    layers: Layers2D | None = None,
 ) -> Scene:
-    """Construit les pièces des fichiers A (cadre), B (carte) et C (rose)."""
+    """Construit les pièces des fichiers A (cadre), B (carte) et C (rose).
+
+    `layers` : couches 2D déjà calculées pour ces réglages (sinon calculées ici)."""
     ms, fs, rs = settings.map, settings.frame, settings.rose
     lh = ms.layer_height_mm
     T = ms.ground_thickness_mm
-    layers = build_layers_2d(data, settings)
+    if layers is None:
+        layers = build_layers_2d(data, settings)
     warnings = list(layers.warnings)
     ftype = {f.code: f.type for f in settings.filaments}
     ground_fil = ms.ground_filament

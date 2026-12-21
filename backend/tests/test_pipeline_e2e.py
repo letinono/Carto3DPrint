@@ -102,3 +102,21 @@ def test_import_fichier_api(client, boundary_json, data_json, monkeypatch):
     assert r.status_code == 422 and "INSEE 12345" in r.json()["detail"]
     r = client.post("/api/import/99999", content=b"<osm/>")
     assert r.status_code == 422 and "JSON" in r.json()["detail"]
+
+
+def test_couches_2d_en_cache_entre_apercu_et_generation(client, monkeypatch):
+    """L'aperçu puis la génération (ou un aperçu qui ne change que la rose) ne recalculent pas
+    les couches 2D ; un réglage de la carte les recalcule."""
+    monkeypatch.setattr(pipeline, "_LAYERS_CACHE", {})
+    calls = []
+    real = pipeline.build_layers_2d
+    monkeypatch.setattr(pipeline, "build_layers_2d", lambda d, s: calls.append(1) or real(d, s))
+    s = Settings(insee="00000", commune_name="Test")
+    assert client.post("/api/preview2d", json=s.model_dump()).status_code == 200
+    s.rose.size_mm = 25
+    assert client.post("/api/preview2d", json=s.model_dump()).status_code == 200
+    assert client.post("/api/generate", json=s.model_dump()).status_code == 200
+    assert len(calls) == 1
+    s.map.building_dilation_mm = 0.2
+    assert client.post("/api/preview2d", json=s.model_dump()).status_code == 200
+    assert len(calls) == 2

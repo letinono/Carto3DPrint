@@ -173,3 +173,18 @@ def test_ligne_largeur_buse_avec_virages_conservee():
     assert road.geom_type == "Polygon"  # un seul morceau, sans coupure
     scale = lay.scale
     assert road.area >= 0.95 * zigzag.length * scale * s.map.nozzle_mm
+
+
+def test_priorites_index_spatial_equivaut_a_la_difference():
+    """Le découpage par les zones occupées (index spatial) donne la même géométrie qu'une
+    différence avec leur union."""
+    from shapely.ops import unary_union
+
+    from cartogen.geometry2d import _Occupied
+
+    occ = _Occupied()
+    pris = [box(0, 0, 2, 2), box(5, 5, 6, 6), box(1.5, 0, 3, 1)]
+    occ.add(pris)
+    g = unary_union([box(1, 1, 4, 4), box(10, 10, 11, 11)])
+    attendu = g.difference(unary_union(pris))
+    assert occ.cut(g).symmetric_difference(attendu).area < 1e-9
