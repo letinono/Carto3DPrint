@@ -1,4 +1,4 @@
-import { api, type AddressHit, type CommuneInfo, type Preview2D } from "../api/client";
+import { api, ApiError, type AddressHit, type CommuneInfo, type Preview2D } from "../api/client";
 
 /** Couche de l'aperçu 2D qui contient le bâtiment mis en avant (sorti de la couche des bâtiments). */
 export const HIGHLIGHT_LAYER_ID = "highlight";
@@ -26,6 +26,8 @@ export function addressToMm(hit: AddressHit, info: CommuneInfo, preview: Preview
   const k = preview.scale_mm_per_m;
   const o = preview.origin_l93;
   if (o && hit.x_l93 != null && hit.y_l93 != null) return [(hit.x_l93 - o[0]) * k, (hit.y_l93 - o[1]) * k];
+  // Serveur sans Lambert 93 : approximation (décalée de plusieurs centaines de m sur une
+  // grande commune), seulement pour centrer la vue.
   return lonLatToMm([hit.lon, hit.lat], info.center_lonlat, k);
 }
 
@@ -86,27 +88,29 @@ export function geometryBounds(geom: { coordinates?: unknown }): [number, number
   return b;
 }
 
+export const STALE_SERVER_MSG =
+  "Le serveur Cartogen n'est pas à jour : fermez la fenêtre de start.bat puis relancez-le.";
+
 /**
  * osm_id du bâtiment au point (mm carte), d'après les contours OSM réels côté serveur : les
  * emprises de l'aperçu sont élargies pour l'impression et, en centre-ville, celles de maisons
- * mitoyennes se recouvrent. Repli sur l'aperçu si le serveur ne répond pas.
+ * mitoyennes se recouvrent. Pas de repli silencieux sur l'aperçu : il se tromperait de
+ * plusieurs centaines de mètres sur une grande commune.
  */
 export async function pickBuilding(
   insee: string,
   preview: Preview2D,
-  info: CommuneInfo,
   x: number,
   y: number,
   maxDistM: number,
 ): Promise<string | null> {
   const o = preview.origin_l93;
-  if (o) {
-    const k = preview.scale_mm_per_m;
-    try {
-      return (await api.buildingAt(insee, o[0] + x / k, o[1] + y / k, maxDistM)).osm_id;
-    } catch {
-      /* repli ci-dessous */
-    }
+  if (!o) throw new ApiError(STALE_SERVER_MSG, 0);
+  const k = preview.scale_mm_per_m;
+  try {
+    return (await api.buildingAt(insee, o[0] + x / k, o[1] + y / k, maxDistM)).osm_id;
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw new ApiError(STALE_SERVER_MSG, e.status);
+    throw e;
   }
-  return findBuildingAt(preview, info, x, y);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { api } from "../api/client";
-import { addressToMm, findBuildingAt, HIGHLIGHT_LAYER_ID, lonLatToMm, pickBuilding, pointInGeometry } from "../lib/geo";
+import { api, ApiError } from "../api/client";
+import { addressToMm, findBuildingAt, HIGHLIGHT_LAYER_ID, lonLatToMm, pickBuilding, pointInGeometry, STALE_SERVER_MSG } from "../lib/geo";
 import { MOCK_INFO, mockPreview } from "../../mocks/fixtures";
 import { defaultSettings } from "../lib/defaults";
 
@@ -44,13 +44,15 @@ describe("géométrie", () => {
     expect(y).toBeCloseTo(0);
   });
 
-  it("demande le bâtiment au serveur en Lambert 93, avec repli sur l'aperçu", async () => {
+  it("demande le bâtiment au serveur en Lambert 93, et signale un serveur pas à jour", async () => {
     const p = { ...mockPreview(defaultSettings()), scale_mm_per_m: 0.2, origin_l93: [652000, 6862000] as [number, number] };
     const spy = vi.spyOn(api, "buildingAt").mockResolvedValueOnce({ osm_id: "way/9", distance_m: 0 });
-    expect(await pickBuilding("93055", p, MOCK_INFO, 20, -10, 30)).toBe("way/9");
+    expect(await pickBuilding("93055", p, 20, -10, 30)).toBe("way/9");
     expect(spy).toHaveBeenCalledWith("93055", 652100, 6861950, 30);
-    spy.mockRejectedValueOnce(new Error("hors ligne"));
-    expect(await pickBuilding("93055", p, MOCK_INFO, 500, 500, 30)).toBeNull();
+    // ancien serveur sans la route : message explicite, pas de repli silencieux faux
+    spy.mockRejectedValueOnce(new ApiError("Not Found", 404));
+    await expect(pickBuilding("93055", p, 500, 500, 30)).rejects.toThrow(STALE_SERVER_MSG);
+    await expect(pickBuilding("93055", { ...p, origin_l93: null }, 0, 0, 30)).rejects.toThrow(STALE_SERVER_MSG);
     spy.mockRestore();
   });
 });

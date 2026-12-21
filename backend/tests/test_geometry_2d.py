@@ -1,6 +1,7 @@
 import math
 
-from shapely.geometry import LineString, Polygon, box
+import pytest
+from shapely.geometry import LineString, Point, Polygon, box
 
 from cartogen.geometry2d import build_layers_2d, clean_polygons, round_to_layer
 from cartogen.schemas import LayerSetting
@@ -188,3 +189,21 @@ def test_priorites_index_spatial_equivaut_a_la_difference():
     g = unary_union([box(1, 1, 4, 4), box(10, 10, 11, 11)])
     attendu = g.difference(unary_union(pris))
     assert occ.cut(g).symmetric_difference(attendu).area < 1e-9
+
+
+def test_batiment_mis_en_avant_minuscule_agrandi_et_conserve():
+    data = make_data(SQUARE)  # 1000 m -> 200 mm : 0,2 mm/m
+    s = make_settings(highlight={"osm_id": "way/2"})
+    s.map.building_dilation_mm = 0.0
+    data.features["buildings"] = [
+        Feature(box(500, 500, 501, 501), {"osm_id": "way/2"}),  # 0,2 mm : sous la buse
+        Feature(box(100, 100, 101, 101), {"osm_id": "way/3"}),
+    ]
+    lay = build_layers_2d(data, s)
+    assert not lay.warnings
+    (h,) = lay.layers["highlight"]
+    x0, y0, x1, y1 = h.geom.bounds
+    assert min(x1 - x0, y1 - y0) == pytest.approx(2.0, abs=1e-6)
+    assert h.geom.centroid.distance(Point(0.1, 0.1)) < 1e-6
+    # les autres bâtiments trop petits restent supprimés
+    assert not lay.layers.get("buildings")

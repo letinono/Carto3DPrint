@@ -24,7 +24,7 @@ function shift(ll: unknown, dx: number, dy: number): unknown {
 }
 
 /** Dessine l'aperçu : couches colorées, limite, cadre, zone de la rose (déplaçable en mode manuel). */
-function PreviewOverlay({ preview }: { preview: Preview2D }) {
+function PreviewOverlay({ preview, onPickError }: { preview: Preview2D; onPickError: (m: string | null) => void }) {
   const map = useMap();
   const settings = useStore((s) => s.settings);
   const info = useStore((s) => s.info);
@@ -132,16 +132,20 @@ function PreviewOverlay({ preview }: { preview: Preview2D }) {
       if (!info || Date.now() - draggedAt.current < 400) return; // fin d'un glisser de la rose
       const tolMm = 6 / 2 ** map.getZoom();
       const maxDist = Math.min(2000, Math.max(3, tolMm / preview.scale_mm_per_m));
-      void pickBuilding(settings.insee, preview, info, e.latlng.lng, e.latlng.lat, maxDist).then((id) => {
-        if (id) selectBuilding(id === selected ? null : id);
-      });
+      pickBuilding(settings.insee, preview, e.latlng.lng, e.latlng.lat, maxDist).then(
+        (id) => {
+          onPickError(null);
+          if (id) selectBuilding(id === selected ? null : id);
+        },
+        (err: unknown) => onPickError(err instanceof ApiError ? err.message : "Recherche du bâtiment impossible."),
+      );
     };
     map.on("click", onClick);
     return () => {
       map.off("click", onClick);
       group.remove();
     };
-  }, [map, preview, colorOf, selected, highlightColor, info, manual, selectBuilding, setRose, settings.rose.manual_xy_mm, settings.insee]);
+  }, [map, preview, colorOf, selected, highlightColor, info, manual, selectBuilding, setRose, settings.rose.manual_xy_mm, settings.insee, onPickError]);
 
   // Cadrage initial par commune.
   useEffect(() => {
@@ -198,6 +202,7 @@ export function Map2D() {
   const info = useStore((s) => s.info);
   const preview = useStore((s) => s.preview);
   const { error, busy } = usePreviewFetch();
+  const [pickError, setPickError] = useState<string | null>(null);
 
   return (
     <div className="map2d">
@@ -213,12 +218,13 @@ export function Map2D() {
         preferCanvas
         style={{ height: "100%", width: "100%", background: "#e8e6e1" }}
       >
-        {preview && <PreviewOverlay preview={preview} />}
+        {preview && <PreviewOverlay preview={preview} onPickError={setPickError} />}
       </MapContainer>
       <div className="map-overlay">
         {!info && <Alert kind="info">Choisissez une commune et chargez ses données pour afficher la carte.</Alert>}
         {busy && <span className="badge">Mise à jour…</span>}
         {error && <Alert>{error}</Alert>}
+        {pickError && <Alert>{pickError}</Alert>}
         {preview?.warnings.map((w) => (
           <Alert key={w} kind="warn">
             {w}
