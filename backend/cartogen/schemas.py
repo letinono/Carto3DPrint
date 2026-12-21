@@ -31,6 +31,8 @@ class AddressHit(BaseModel):
     lon: float
     lat: float
     insee: str | None = None
+    x_l93: float | None = None  # Lambert 93 (m), pour situer l'adresse exactement sur la carte
+    y_l93: float | None = None
 
 
 # ------------------------------------------------------------------- couches
@@ -189,6 +191,7 @@ class Preview2D(BaseModel):
     frame_outline: dict | None = None
     rose_box: dict | None = None  # polygone de la zone réservée (mm)
     rose_center: tuple[float, float] | None = None
+    origin_l93: tuple[float, float] | None = None  # point L93 (m) placé en (0, 0) mm
     warnings: list[str] = Field(default_factory=list)
 
 

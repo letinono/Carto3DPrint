@@ -255,11 +255,17 @@ def place_rose(
         )
 
     if rs.placement == "manual" and rs.manual_xy_mm is not None:
+        # Placement libre : dans la carte si la zone tient dans son sol, sinon dans le cadre
+        # (qui s'agrandit pour l'englober ; la carte est échancrée si la zone la chevauche).
         cx, cy = rs.manual_xy_mm
         b = translate(bx, cx, cy)
-        target: Literal["frame", "map"] = "frame" if free is not None and free.contains(b) else "map"
-        if target == "map" and not layers.boundary.contains(b):
-            warnings.append("Rose placée manuellement : la zone dépasse de la commune")
+        target: Literal["frame", "map"] = "map"
+        if not ground_footprint(layers, settings).contains(b):
+            if settings.frame.enabled:
+                target = "frame"
+            else:
+                warnings.append("Rose placée manuellement : la zone dépasse de la carte "
+                                "(activer le cadre pour la placer en dehors)")
         return make(cx, cy, target, warnings)
     if rs.placement == "manual":
         warnings.append("Placement manuel sans coordonnées : placement automatique")
@@ -316,6 +322,26 @@ def place_rose(
     return make(c.x, c.y, "map", warnings)
 
 
+def rose_footprint(footprint: Polygon, placement: RosePlacement | None) -> tuple[Polygon, list[str]]:
+    """Sol de la carte échancré par la zone de la rose quand celle-ci est logée dans le cadre."""
+    if placement is None or placement.target != "frame" or not placement.box.intersects(footprint):
+        return footprint, []
+    parts = sorted(polygons_of(footprint.difference(placement.box)), key=lambda p: p.area)
+    if not parts:
+        raise ValueError("La zone de la rose recouvre toute la carte : réduire sa taille")
+    warnings = []
+    if len(parts) > 1:
+        warnings.append("La zone de la rose coupe la carte en morceaux : seul le plus grand est gardé")
+    return parts[-1], warnings
+
+
+def rose_clears_map(footprint: Polygon, placement: RosePlacement | None) -> bool:
+    """Vrai si la zone de la rose doit être vidée des éléments de la carte."""
+    return placement is not None and (
+        placement.target == "map" or placement.box.intersects(footprint)
+    )
+
+
 def apply_rose_zone(layers: Layers2D, zone: BaseGeometry) -> Layers2D:
     """Vide la zone réservée de tous les éléments des couches (copie)."""
     out: dict[str, list[Feature]] = {}
@@ -332,5 +358,6 @@ def apply_rose_zone(layers: Layers2D, zone: BaseGeometry) -> Layers2D:
 
 __all__ = [
     "RosePlacement", "RoseShapes", "apply_rose_zone", "find_font",
-    "frame_free_zone", "place_rose", "rose_polygons", "text_polygons",
+    "frame_free_zone", "place_rose", "rose_clears_map", "rose_footprint", "rose_polygons",
+    "text_polygons",
 ]

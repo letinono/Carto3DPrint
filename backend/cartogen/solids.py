@@ -24,7 +24,7 @@ from .geometry2d import (
     round_to_layer,
 )
 from .relief import Terrain
-from .rose import RosePlacement, apply_rose_zone, place_rose
+from .rose import RosePlacement, apply_rose_zone, place_rose, rose_clears_map, rose_footprint
 from .schemas import LayerSetting, Settings
 from .types import CommuneData, Feature, PartMesh, Scene
 
@@ -165,14 +165,28 @@ def _shift_z(parts: list[PartMesh]) -> None:
 # ------------------------------------------------------------------------ scène
 
 
-def frame_outline(layers_ground: BaseGeometry, settings: Settings) -> BaseGeometry | None:
-    """Contour extérieur du cadre (A), ou None si cadre désactivé."""
+def frame_inner(
+    layers_ground: BaseGeometry, settings: Settings, rose_box: BaseGeometry | None = None
+) -> BaseGeometry:
+    """Intérieur du cadre (sans la bordure) : sol de la carte (+ zone de la rose logée dans le
+    cadre), ou leur rectangle englobant si le cadre n'est pas en mode économie de matière."""
+    inner = layers_ground if rose_box is None else unary_union([layers_ground, rose_box])
+    return inner if settings.frame.minimal_material else box(*inner.bounds)
+
+
+def frame_outline(
+    layers_ground: BaseGeometry, settings: Settings, rose_box: BaseGeometry | None = None
+) -> BaseGeometry | None:
+    """Contour extérieur du cadre (A), ou None si cadre désactivé.
+
+    `rose_box` : zone de la rose quand elle est logée dans le cadre (le cadre l'englobe)."""
     f = settings.frame
     if not f.enabled:
         return None
+    inner = frame_inner(layers_ground, settings, rose_box)
     if f.minimal_material:
-        return layers_ground.buffer(f.clearance_mm + WALL_MM)
-    return box(*layers_ground.bounds).buffer(WALL_MM, join_style="mitre")
+        return inner.buffer(f.clearance_mm + WALL_MM)
+    return inner.buffer(WALL_MM, join_style="mitre")
 
 
 def build_scene(
@@ -187,7 +201,17 @@ def build_scene(
     ftype = {f.code: f.type for f in settings.filaments}
     ground_fil = ms.ground_filament
 
+    placement: RosePlacement | None = None
     footprint = ground_footprint(layers, settings)
+    if rs.enabled:
+        placement = place_rose(layers, settings, settings.commune_name or data.name)
+        warnings.extend(placement.warnings)
+        if rose_clears_map(footprint, placement):
+            layers = apply_rose_zone(layers, placement.box)
+        footprint, w = rose_footprint(footprint, placement)
+        warnings.extend(w)
+    rose_box = placement.box if placement and placement.target == "frame" else None
+
     if terrain is not None and ms.relief and not terrain.is_flat:
         scale, center = map_frame(data.boundary, ms.max_size_mm)
         terr = terrain
@@ -199,13 +223,6 @@ def build_scene(
             warnings.append("Relief demandé mais aucune altitude fournie : sol plat")
         terr = Terrain.flat(T)
     bld = _Builder(terr, footprint)
-
-    placement: RosePlacement | None = None
-    if rs.enabled:
-        placement = place_rose(layers, settings, settings.commune_name or data.name)
-        warnings.extend(placement.warnings)
-        if placement.target == "map":
-            layers = apply_rose_zone(layers, placement.box)
 
     # ------------------------------------------------------------ B : carte
     pockets: list[Manifold] = []
@@ -290,8 +307,8 @@ def build_scene(
         base = fs.base_thickness_mm
         wall_top = terr.max_height_mm + fs.border_height_mm
         logement = footprint.buffer(fs.clearance_mm, quad_segs=ARC_SEGMENTS)
-        outer = frame_outline(footprint, settings)
-        zone = outer.difference(footprint if fs.minimal_material else box(*footprint.bounds))
+        outer = frame_outline(footprint, settings, rose_box)
+        zone = outer.difference(frame_inner(footprint, settings, rose_box))
         plate = outer.difference(logement)
         fond = bld.column(plate, 0.0, base)
         if placement and placement.target == "frame":
@@ -321,4 +338,5 @@ def build_scene(
                 parts.append(p)
 
     _shift_z(parts)
-    return Scene(parts=parts, warnings=warnings)
+    return Scene(parts=parts, warnings=warnings,
+                 rose_target=placement.target if placement else None)

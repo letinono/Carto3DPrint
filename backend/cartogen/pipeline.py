@@ -16,7 +16,7 @@ from .elevation import fetch_elevations
 from .errors import DataError
 from .export3mf import write_3mf
 from .filament_slots import assign_slots, summarize_files
-from .geometry2d import build_layers_2d, ground_footprint
+from .geometry2d import build_layers_2d, ground_footprint, map_frame
 from .glb import glb_node_name, scene_to_glb
 from .layers_osm import LAYER_CATALOG
 from .osm import load_commune
@@ -24,7 +24,7 @@ from .preview_png import render_png
 from .projection import to_lonlat
 from .quantities import compute_quantities, totals
 from .relief import Terrain
-from .rose import apply_rose_zone, place_rose
+from .rose import apply_rose_zone, place_rose, rose_clears_map, rose_footprint
 from .schemas import (
     CommuneInfo,
     GenerateResponse,
@@ -124,13 +124,17 @@ def preview2d(settings: Settings) -> Preview2D:
     layers = build_layers_2d(data, s)
     warnings = list(layers.warnings)
     rose_box = rose_center = None
+    footprint = ground_footprint(layers, s)
+    pl = None
     if s.rose.enabled:
         pl = place_rose(layers, s, s.rose.text or s.commune_name or data.name)
         warnings.extend(pl.warnings)
         rose_box, rose_center = mapping(pl.box), pl.center
-        if pl.target == "map":
+        if rose_clears_map(footprint, pl):
             layers = apply_rose_zone(layers, pl.box)
-    outline = frame_outline(ground_footprint(layers, s), s)
+        footprint, w = rose_footprint(footprint, pl)
+        warnings.extend(w)
+    outline = frame_outline(footprint, s, pl.box if pl and pl.target == "frame" else None)
     out = []
     for lid, feats in layers.layers.items():
         out.append(LayerGeoJSON(id=lid, features=[
@@ -143,7 +147,8 @@ def preview2d(settings: Settings) -> Preview2D:
     return Preview2D(
         boundary=mapping(layers.boundary), scale_mm_per_m=layers.scale, size_mm=(x1 - x0, y1 - y0),
         layers=out, frame_outline=mapping(outline) if outline is not None else None,
-        rose_box=rose_box, rose_center=rose_center, warnings=warnings)
+        rose_box=rose_box, rose_center=rose_center,
+        origin_l93=map_frame(data.boundary, s.map.max_size_mm)[1], warnings=warnings)
 
 
 def _terrain(data: CommuneData, s: Settings) -> Terrain | None:
@@ -165,21 +170,11 @@ def _assembled(scene: Scene, s: Settings) -> Scene:
         q = copy(p)
         if p.file == "C":
             zc = float(p.vertices[:, 2].max())  # épaisseur de la pièce (z min = 0)
-            rose_in_frame = frame_hosts and _rose_in_frame(scene, p)
+            rose_in_frame = frame_hosts and scene.rose_target == "frame"
             top = s.frame.base_thickness_mm if rose_in_frame else s.map.ground_thickness_mm
             q.vertices = p.vertices + np.array([0.0, 0.0, top - zc])
         parts.append(q)
-    return Scene(parts=parts, warnings=scene.warnings)
-
-
-def _rose_in_frame(scene: Scene, rose: PartMesh) -> bool:
-    """Vrai si la rose est hors de l'emprise de la carte (donc dans le cadre)."""
-    sol = next((p for p in scene.parts if p.name == "carte/sol"), None)
-    if sol is None:
-        return True
-    c = rose.vertices[:, :2].mean(axis=0)
-    lo, hi = sol.vertices[:, :2].min(axis=0), sol.vertices[:, :2].max(axis=0)
-    return not (lo[0] <= c[0] <= hi[0] and lo[1] <= c[1] <= hi[1])
+    return Scene(parts=parts, warnings=scene.warnings, rose_target=scene.rose_target)
 
 
 def generate(settings: Settings) -> GenerateResponse:

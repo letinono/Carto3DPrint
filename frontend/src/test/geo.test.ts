@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findBuildingAt, lonLatToMm, pointInGeometry } from "../lib/geo";
+import { addressToMm, findBuildingAt, HIGHLIGHT_LAYER_ID, lonLatToMm, pointInGeometry } from "../lib/geo";
 import { MOCK_INFO, mockPreview } from "../../mocks/fixtures";
 import { defaultSettings } from "../lib/defaults";
 
@@ -24,5 +24,22 @@ describe("géométrie", () => {
     const p = mockPreview(s);
     expect(findBuildingAt(p, MOCK_INFO, -63, -43)).toBe("way/100");
     expect(findBuildingAt(p, MOCK_INFO, 500, 500)).toBeNull();
+  });
+
+  it("retrouve aussi le bâtiment déjà mis en avant", () => {
+    const p = mockPreview(defaultSettings());
+    const sq = { type: "Polygon", coordinates: [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]] };
+    p.layers = [{ id: HIGHLIGHT_LAYER_ID, features: [{ type: "Feature", geometry: sq, properties: { osm_id: "way/7" } }] }];
+    expect(findBuildingAt(p, MOCK_INFO, 2, 2)).toBe("way/7");
+  });
+
+  it("place une adresse via Lambert 93 quand elle est fournie", () => {
+    const p = { ...mockPreview(defaultSettings()), scale_mm_per_m: 0.2, origin_l93: [652000, 6862000] as [number, number] };
+    const hit = { label: "x", lon: 0, lat: 0, x_l93: 652100, y_l93: 6861950 };
+    expect(addressToMm(hit, MOCK_INFO, p)).toEqual([20, -10]);
+    // sans L93 : repli sur l'approximation lon/lat
+    const [x, y] = addressToMm({ label: "x", lon: 2.4, lat: 48.894 }, MOCK_INFO, p);
+    expect(x).toBeCloseTo(0);
+    expect(y).toBeCloseTo(0);
   });
 });

@@ -20,5 +20,11 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   non manifold unique et plus rapide.
 
 ### Corrigé
+- Rose placée manuellement : la zone peut être posée n'importe où ; hors de la carte, elle est
+  logée dans le cadre, qui s'agrandit pour l'englober (la carte est échancrée si la zone la
+  chevauche). La zone reste à l'endroit déposé dans l'aperçu 2D au lieu de revenir en arrière.
+- Bâtiment mis en avant : affiché dans sa couleur et cliquable dans l'aperçu 2D (il apparaissait
+  en gris) ; l'adresse recherchée est située via Lambert 93, comme la carte, et tombe sur le bon
+  bâtiment.
 - Les lignes à la largeur de la buse (chemins, voies de service) n'étaient plus coupées par
   morceaux dans les virages.
