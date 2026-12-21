@@ -8,7 +8,7 @@ import { PlaceSection } from "../components/PlaceSection";
 import { PartToggles } from "../components/Viewer3D";
 import { QuantitiesTable, Results } from "../components/Results";
 import { Attribution } from "../components/ui";
-import { mockGenerate } from "../../mocks/fixtures";
+import { MOCK_INFO, mockGenerate } from "../../mocks/fixtures";
 import { initialState, useStore } from "../store";
 import { installMockFetch } from "./mockFetch";
 
@@ -43,6 +43,33 @@ describe("PlaceSection", () => {
     render(<PlaceSection />);
     await user.click(screen.getByRole("button", { name: "Charger les données OSM" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Overpass indisponible");
+  });
+
+  it("affiche l'avertissement de repli sur le cache", async () => {
+    installMockFetch((method, url) =>
+      method === "POST" && url.startsWith("/api/load/")
+        ? { status: 200, body: { ...MOCK_INFO, from_cache: true, warning: "Ancienne version du cache conservée." } }
+        : undefined,
+    );
+    await loadPantin();
+    render(<PlaceSection />);
+    expect(screen.getByRole("status")).toHaveTextContent("Ancienne version du cache");
+  });
+
+  it("propose les liens d'import puis importe un fichier JSON", async () => {
+    const user = userEvent.setup();
+    useStore.getState().setCommune("93055", "Pantin");
+    render(<PlaceSection />);
+    await user.click(screen.getByText(/Importer un fichier OSM/));
+    expect(await screen.findByRole("link", { name: "via overpass-api.de" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("interpreter?data="),
+    );
+    expect(screen.getByRole("link", { name: "overpass-turbo" })).toBeInTheDocument();
+    const file = new File(['{"elements":[]}'], "pantin.json", { type: "application/json" });
+    await user.upload(screen.getByLabelText("Fichier JSON Overpass"), file);
+    await waitFor(() => expect(useStore.getState().load.status).toBe("done"));
+    expect(useStore.getState().info?.insee).toBe("93055");
   });
 });
 

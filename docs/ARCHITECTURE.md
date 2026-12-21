@@ -8,7 +8,7 @@ Contrats : `backend/cartogen/schemas.py` (source de vérité), types TS génér�
 | Module | Responsable | Interface publique |
 |---|---|---|
 | `geocode.py` | Données | `search_communes(q)->list[CommuneSuggestion]`, `search_address(q, insee=None)->list[AddressHit]` |
-| `osm.py` | Données | `load_commune(insee, force=False)->CommuneData` (cache disque `cache/osm/<insee>.json`, miroir mail.ru puis overpass-api.de) |
+| `osm.py` | Données | `load_commune(insee, force=False)->CommuneData` (cache disque `cache/osm/<insee>.json` ; miroirs `CARTOGEN_OVERPASS_URLS` ou mail.ru, overpass-api.de, private.coffee ; réessais avec attente, budget 8 min, rejet des `remark` d'erreur, repli sur l'ancien cache) ; `import_commune(insee, json)` (fichier issu de `query_import`) |
 | `layers_osm.py` | Données | `LAYER_CATALOG: dict[str, LayerDef]`, `classify(raw)->dict[str, list[Feature]]` |
 | `elevation.py` | Données | `fetch_elevations(lonlat: ndarray(n,2), batch=2500)->ndarray(n,)` (IGN `ign_rge_alti_wld`, cache) |
 | `projection.py` | Données | `to_l93(lonlat)`, `to_lonlat(xy)` (pyproj EPSG:2154) |

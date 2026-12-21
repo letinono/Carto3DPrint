@@ -55,6 +55,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/{insee}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Import Query */
+        get: operations["import_query_api_import__insee__query_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/{insee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import File
+         * @description Corps de la requête : le fichier JSON Overpass brut.
+         */
+        post: operations["import_file_api_import__insee__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/filaments/defaults": {
         parameters: {
             query?: never;
@@ -157,6 +194,8 @@ export interface components {
             layers: components["schemas"]["LayerInfo"][];
             /** From Cache */
             from_cache: boolean;
+            /** Warning */
+            warning?: string | null;
             /**
              * Attribution
              * @default © les contributeurs OpenStreetMap, ODbL
@@ -324,6 +363,20 @@ export interface components {
             extra_height_mm: number;
             /** Address */
             address?: string | null;
+        };
+        /**
+         * ImportQuery
+         * @description Requête Overpass à lancer soi-même pour importer une commune hors de l'appli.
+         */
+        ImportQuery: {
+            /** Insee */
+            insee: string;
+            /** Query */
+            query: string;
+            /** Overpass Turbo Url */
+            overpass_turbo_url: string;
+            /** Download Urls */
+            download_urls: string[];
         };
         /** LayerGeoJSON */
         LayerGeoJSON: {
@@ -702,6 +755,68 @@ export interface operations {
             query?: {
                 force?: boolean;
             };
+            header?: never;
+            path: {
+                insee: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommuneInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_query_api_import__insee__query_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                insee: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQuery"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_file_api_import__insee__post: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 insee: string;

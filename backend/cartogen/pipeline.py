@@ -17,7 +17,7 @@ from .filament_slots import assign_slots, summarize_files
 from .geometry2d import build_layers_2d, ground_footprint
 from .glb import glb_node_name, scene_to_glb
 from .layers_osm import LAYER_CATALOG
-from .osm import load_commune
+from .osm import import_commune, load_commune
 from .preview_png import render_png
 from .projection import to_lonlat
 from .quantities import compute_quantities, totals
@@ -56,12 +56,18 @@ MAX_COMMUNES_EN_MEMOIRE = 3
 MAX_JOBS = 5
 
 
-def get_commune(insee: str, force: bool = False) -> CommuneData:
-    if force or insee not in _MEMORY:
-        _MEMORY[insee] = load_commune(insee, force=force)
-    _MEMORY[insee] = _MEMORY.pop(insee)  # plus récent en dernier
+def _remember(insee: str, data: CommuneData) -> None:
+    _MEMORY.pop(insee, None)
+    _MEMORY[insee] = data  # plus récent en dernier
     while len(_MEMORY) > MAX_COMMUNES_EN_MEMOIRE:
         _MEMORY.pop(next(iter(_MEMORY)))
+
+
+def get_commune(insee: str, force: bool = False) -> CommuneData:
+    if force or insee not in _MEMORY:
+        _remember(insee, load_commune(insee, force=force))
+    else:
+        _remember(insee, _MEMORY[insee])
     return _MEMORY[insee]
 
 
@@ -76,7 +82,17 @@ def purge_jobs(keep: int = MAX_JOBS) -> None:
 
 
 def commune_info(insee: str, force: bool = False) -> CommuneInfo:
-    data = get_commune(insee, force)
+    return _info(insee, get_commune(insee, force))
+
+
+def import_commune_file(insee: str, raw: object) -> CommuneInfo:
+    """Importe un JSON Overpass fourni par l'utilisateur (remplace le cache de la commune)."""
+    data = import_commune(insee, raw)
+    _remember(insee, data)
+    return _info(insee, data)
+
+
+def _info(insee: str, data: CommuneData) -> CommuneInfo:
     x0, y0, x1, y1 = data.boundary.bounds
     layers = []
     for lid, d in LAYER_CATALOG.items():
@@ -89,6 +105,7 @@ def commune_info(insee: str, force: bool = False) -> CommuneInfo:
     return CommuneInfo(
         insee=insee, name=data.name, center_lonlat=data.center_lonlat,
         width_m=x1 - x0, height_m=y1 - y0, layers=layers, from_cache=data.from_cache,
+        warning=data.warning,
         attribution=ATTRIBUTION)
 
 

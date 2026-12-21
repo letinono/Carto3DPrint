@@ -68,7 +68,17 @@ class CommuneInfo(BaseModel):
     height_m: float
     layers: list[LayerInfo]
     from_cache: bool
+    warning: str | None = None  # ex. échec du rafraîchissement, ancien cache conservé
     attribution: str = "© les contributeurs OpenStreetMap, ODbL"
+
+
+class ImportQuery(BaseModel):
+    """Requête Overpass à lancer soi-même pour importer une commune hors de l'appli."""
+
+    insee: str
+    query: str
+    overpass_turbo_url: str
+    download_urls: list[str]  # téléchargement direct du JSON, un lien par miroir
 
 
 class LayerSetting(BaseModel):

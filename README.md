@@ -40,7 +40,7 @@ Développement : `cd frontend && npm run dev` (Vite) en parallèle du serveur Fa
 
 L'interface comporte 8 sections, de haut en bas :
 
-1. **Commune** : saisissez un nom ; choisissez la suggestion. Les données OSM sont chargées puis mises en cache.
+1. **Commune** : saisissez un nom ; choisissez la suggestion. Les données OSM sont chargées puis mises en cache. Si les serveurs Overpass ne répondent pas, la rubrique « Importer un fichier OSM » donne des liens pour télécharger le fichier JSON de la commune soi-même, puis l'importer.
 2. **Couches** : activez les couches détectées, choisissez filament, mode (affleurant, en creux, en relief), profondeur, hauteur, largeur des lignes et priorité.
 3. **Filaments** : table des filaments (code, couleur, PLA/PETG, densité).
 4. **Carte** : taille maximale, épaisseur du sol, relief et exagération verticale, buse, hauteur de couche, échelle et dilatation des bâtiments.
@@ -72,7 +72,7 @@ un encastrement d'au moins 0,6 mm est recommandé.
 - Le relief est une approximation lissée ; les bâtiments sont extrudés sans toitures détaillées.
 - Les 3MF ont été validés par des tests automatiques (structure, centrage, extrudeurs) mais pas encore ouverts dans toutes les versions de Bambu Studio : signalez tout écart via une issue.
 - Un 3MF de commune dense pèse plusieurs Mo et la génération prend ~1 à 2 minutes (Bagnolet : ~65 s sans relief).
-- Les miroirs Overpass publics sont parfois indisponibles (504, bannissement d'IP) : l'appli réessaie puis bascule sur un autre miroir.
+- Les miroirs Overpass publics sont parfois saturés (429, 504) ou bloquent une IP (403) : l'appli réessaie avec une attente croissante, bascule sur un autre miroir, rejette les réponses tronquées et abandonne après 8 min au total. Lors d'un « Recharger depuis OSM » raté, l'ancien cache est conservé. Les miroirs se règlent avec `CARTOGEN_OVERPASS_URLS`.
 - Le « repère de collage » de la rose est le logement creusé de 0,4 mm dans le cadre ou le sol.
 - Windows uniquement pour `start.bat` (le backend reste portable).
 

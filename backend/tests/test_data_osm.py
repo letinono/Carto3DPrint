@@ -161,6 +161,169 @@ def test_tous_miroirs_en_panne():
         osm.load_commune("99999", post=post)
 
 
+def _status(code, headers=None):
+    req = httpx.Request("POST", "https://x/api/interpreter")
+    return httpx.HTTPStatusError("x", request=req, response=httpx.Response(code, headers=headers))
+
+
+def _routeur(boundary_json, data_json, pannes, vus):
+    """Poster factice : `pannes[hôte]` = liste d'exceptions/réponses à renvoyer d'abord."""
+    def post(url, query):
+        vus.append(url)
+        for hote, file in pannes.items():
+            if hote in url and file:
+                r = file.pop(0)
+                if isinstance(r, Exception):
+                    raise r
+                return r
+        return boundary_json if "map_to_area" not in query else data_json
+    return post
+
+
+def test_reponse_tronquee_rejetee_et_non_cachee(boundary_json, data_json, tmp_path):
+    tronque = {"elements": data_json["elements"][:1],
+               "remark": "runtime error: Query timed out in \"query\" at line 3 after 240 seconds."}
+    vus: list = []
+    pannes = {"mail.ru": [tronque, tronque]}
+
+    def post(url, query):
+        if "map_to_area" in query and "mail.ru" in url:
+            vus.append(url)
+            return pannes["mail.ru"].pop(0)
+        return boundary_json if "map_to_area" not in query else data_json
+
+    d = osm.load_commune("99999", post=post)
+    assert len(vus) == 2  # deux essais sur mail.ru, puis repli
+    complet = osm.parse_overpass(boundary_json, data_json)
+    assert sum(map(len, d.features.values())) == sum(map(len, complet.features.values()))
+    cache = json.loads((tmp_path / "cache" / "osm" / "99999.json").read_text(encoding="utf-8"))
+    assert "remark" not in cache["data"]
+
+
+def test_tronque_partout_message_clair():
+    def post(url, query):
+        return {"elements": [], "remark": "runtime error: out of memory"}
+
+    with pytest.raises(DataError, match="tronqué") as e:
+        osm.fetch_overpass("q", post=post)
+    assert "overpass-api.de" in str(e.value)
+    assert "importez un fichier" in str(e.value)
+
+
+def test_attente_croissante_et_retry_after(boundary_json, data_json, attentes_instantanees):
+    vus: list = []
+    pannes = {"mail.ru": [_status(504), _status(504)],
+              "overpass-api.de": [_status(429, {"Retry-After": "7"})]}
+    osm.fetch_overpass(osm.query_boundary("99999"), post=_routeur(boundary_json, data_json, pannes, vus))
+    assert attentes_instantanees == [osm.ATTENTE_BASE_S, 7.0]
+    assert [osm._hote(u) for u in vus] == ["maps.mail.ru", "maps.mail.ru",
+                                           "overpass-api.de", "overpass-api.de"]
+
+
+def test_pas_de_reessai_sur_403_ni_400(boundary_json, data_json, attentes_instantanees):
+    vus: list = []
+    pannes = {"mail.ru": [_status(403)], "overpass-api.de": [_status(400)]}
+    osm.fetch_overpass("q", post=_routeur(boundary_json, data_json, pannes, vus))
+    assert [osm._hote(u) for u in vus] == ["maps.mail.ru", "overpass-api.de",
+                                           "overpass.private.coffee"]
+    assert attentes_instantanees == []
+
+
+def test_message_erreur_lisible_par_miroir():
+    def post(url, query):
+        if "mail.ru" in url:
+            raise _status(504)
+        if "overpass-api.de" in url:
+            raise httpx.ReadTimeout("t")
+        raise _status(403)
+
+    with pytest.raises(DataError) as e:
+        osm.fetch_overpass("q", post=post)
+    msg = str(e.value)
+    assert "maps.mail.ru : serveur saturé (504)" in msg
+    assert "overpass-api.de : délai dépassé" in msg
+    assert "accès refusé (403" in msg
+    assert "HTTPStatusError" not in msg
+
+
+def test_duree_maximale(monkeypatch):
+    horloge = [0.0]
+    monkeypatch.setattr(osm, "_now", lambda: horloge[0])
+
+    def post(url, query):
+        horloge[0] += 200  # chaque essai consomme 200 s
+        raise httpx.ReadTimeout("t")
+
+    appels = []
+    with pytest.raises(DataError, match="Durée maximale"):
+        osm.fetch_overpass("q", post=lambda u, q: (appels.append(u), post(u, q))[1])
+    assert len(appels) == 3  # 600 s > 480 s : on s'arrête sans parcourir les 6 essais
+
+
+def test_miroirs_configurables(monkeypatch, boundary_json, data_json):
+    monkeypatch.setenv("CARTOGEN_OVERPASS_URLS", " https://a.test/api/interpreter ,https://b.test/i")
+    assert osm.overpass_urls() == ["https://a.test/api/interpreter", "https://b.test/i"]
+    vus: list = []
+    osm.load_commune("99999", post=_routeur(boundary_json, data_json, {}, vus))
+    assert set(vus) == {"https://a.test/api/interpreter"}
+
+
+def test_repli_sur_ancien_cache(boundary_json, data_json):
+    osm.load_commune("99999", post=faux_post(boundary_json, data_json, []))
+
+    def panne(url, query):
+        raise httpx.ConnectError("x")
+
+    d = osm.load_commune("99999", force=True, post=panne)
+    assert d.from_cache and d.warning and "ancienne version" in d.warning
+
+
+def test_sans_cache_l_erreur_remonte():
+    def panne(url, query):
+        raise httpx.ConnectError("x")
+
+    with pytest.raises(DataError, match="injoignable"):
+        osm.load_commune("99999", force=True, post=panne)
+
+
+# ------------------------------------------------------------ import de fichier
+
+
+def _fichier_import(boundary_json, data_json):
+    return {"version": 0.6, "elements": boundary_json["elements"] + data_json["elements"]}
+
+
+def test_import_fichier(boundary_json, data_json, tmp_path):
+    d = osm.import_commune("99999", _fichier_import(boundary_json, data_json))
+    ref = osm.parse_overpass(boundary_json, data_json, "99999")
+    assert d.name == ref.name and d.boundary.equals(ref.boundary)
+    assert {k: len(v) for k, v in d.features.items()} == {k: len(v) for k, v in ref.features.items()}
+    cache = json.loads((tmp_path / "cache" / "osm" / "99999.json").read_text(encoding="utf-8"))
+    assert cache["source"] == "import"
+    assert osm.load_commune("99999", post=lambda u, q: pytest.fail("réseau")).from_cache
+
+
+def test_import_mauvaise_commune(boundary_json, data_json):
+    with pytest.raises(DataError, match="INSEE 12345"):
+        osm.import_commune("12345", _fichier_import(boundary_json, data_json))
+
+
+def test_import_fichier_invalide_ou_tronque(boundary_json, data_json):
+    with pytest.raises(DataError, match="non utilisable"):
+        osm.import_commune("99999", {"type": "FeatureCollection", "features": []})
+    tronque = _fichier_import(boundary_json, data_json) | {"remark": "runtime error: Query timed out"}
+    with pytest.raises(DataError, match="tronqué"):
+        osm.import_commune("99999", tronque)
+
+
+def test_requete_import_et_liens():
+    q = osm.query_import("99999")
+    assert '"ref:INSEE"="99999"' in q and ".c out geom;" in q and "map_to_area" in q
+    turbo, liens = osm.import_links("99999")
+    assert turbo.startswith(osm.OVERPASS_TURBO + "?Q=")
+    assert len(liens) == len(osm.OVERPASS_URLS) and all("?data=" in u for u in liens)
+
+
 def test_requetes_contiennent_insee_et_map_to_area():
     assert '"ref:INSEE"="99999"' in osm.query_boundary("99999")
     assert "map_to_area" in osm.query_data("99999")
