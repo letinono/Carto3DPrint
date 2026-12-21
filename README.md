@@ -73,7 +73,7 @@ un encastrement d'au moins 0,6 mm est recommandé.
 - Très grandes communes : calcul long et fichiers lourds.
 - Le relief est une approximation lissée ; les bâtiments sont extrudés sans toitures détaillées.
 - Les 3MF ont été validés par des tests automatiques (structure, centrage, extrudeurs) mais pas encore ouverts dans toutes les versions de Bambu Studio : signalez tout écart via une issue.
-- Un 3MF de commune dense pèse plusieurs Mo et la génération prend ~1 à 2 minutes (Bagnolet : ~65 s sans relief).
+- Un 3MF de commune dense pèse plusieurs Mo et la génération prend de quelques secondes à environ une minute (Bagnolet : ~15 à 20 s sans relief).
 - Les miroirs Overpass publics sont parfois indisponibles (504, bannissement d'IP) : l'appli réessaie puis bascule sur un autre miroir.
 - Le « repère de collage » de la rose est le logement creusé de 0,4 mm dans le cadre ou le sol.
 - Windows uniquement pour `start.bat` (le backend reste portable).

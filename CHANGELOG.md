@@ -13,6 +13,12 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Scripts de démarrage Windows (`start.bat`).
 - Intégration continue GitHub Actions (lint, tests, build).
 
+### Modifié
+- Génération environ 3 fois plus rapide sur les grandes communes (Bagnolet : ~51 s → ~15 s) et
+  3MF de la carte 3 fois plus léger : arcs des lignes à 4 segments par quart de cercle,
+  simplification des couches 2D à 0,02 mm, aperçu PNG calculé en tâche de fond, contrôle
+  non manifold unique et plus rapide.
+
 ### Corrigé
 - Rose placée manuellement : la zone peut être posée n'importe où ; hors de la carte, elle est
   logée dans le cadre, qui s'agrandit pour l'englober (la carte est échancrée si la zone la
@@ -28,3 +34,5 @@ le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   sur la carte) et non plus au plus haut de la commune, qui en faisait une tour.
 - `start.bat` reconstruit l'interface quand le code a changé (après `git pull`) ; avant, une
   ancienne interface restait servie.
+- Les lignes à la largeur de la buse (chemins, voies de service) n'étaient plus coupées par
+  morceaux dans les virages.

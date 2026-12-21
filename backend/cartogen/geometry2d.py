@@ -5,6 +5,7 @@ centré en (0, 0), Y vers le nord (pas de miroir).
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 
 from shapely import make_valid
@@ -20,6 +21,15 @@ BUILDING_LAYER = "buildings"
 HIGHLIGHT_LAYER = "highlight"
 HIGHLIGHT_NEIGHBOUR_MM = 10.0  # rayon (mm imprimés) des voisins servant de référence de hauteur
 _LINE_TYPES = {"LineString", "MultiLineString", "LinearRing"}
+# Segments par quart de cercle des buffers des lignes (shapely : 16 par défaut). Avec 4, le
+# polygone s'écarte de l'arc de moins de 2 % du rayon (< 0,01 mm) : invisible à l'impression,
+# mais 2 à 3 fois moins de sommets.
+ARC_SEGMENTS = 4
+# Rayon majoré pour que le polygone soit circonscrit à l'arc : une ligne de la largeur de la
+# buse garde partout au moins cette largeur et survit à l'ouverture de `clean_polygons`.
+_ARC_COMP = 1 / math.cos(math.pi / (4 * ARC_SEGMENTS))
+# Tolérance de simplification des couches 2D (mm imprimés), bien sous la résolution de la buse.
+SIMPLIFY_2D_MM = 0.02
 
 
 def map_frame(boundary: BaseGeometry, max_size_mm: float) -> tuple[float, tuple[float, float]]:
@@ -73,7 +83,7 @@ def _drop_small(geom: BaseGeometry, nozzle: float) -> BaseGeometry:
 
 
 def _line_to_area(geom: BaseGeometry, width_mm: float) -> BaseGeometry:
-    return geom.buffer(width_mm / 2)
+    return geom.buffer(width_mm / 2 * _ARC_COMP, quad_segs=ARC_SEGMENTS)
 
 
 def _layer_geometry(
@@ -201,10 +211,21 @@ def build_layers_2d(data: CommuneData, settings: Settings) -> Layers2D:
 
     ordered: dict[str, list[Feature]] = {}
     for _, _, ls in active:
-        ordered[ls.id] = results.get(ls.id, [])
+        ordered[ls.id] = _simplified(results.get(ls.id, []))
     if HIGHLIGHT_LAYER in results:
-        ordered[HIGHLIGHT_LAYER] = results[HIGHLIGHT_LAYER]
+        ordered[HIGHLIGHT_LAYER] = _simplified(results[HIGHLIGHT_LAYER])
     return Layers2D(boundary=boundary, scale=scale, layers=ordered, warnings=warnings)
+
+
+def _simplified(feats: list[Feature]) -> list[Feature]:
+    """Simplifie chaque polygone à SIMPLIFY_2D_MM : moins de sommets, donc des solides 3D
+    bien plus légers (booléens manifold3d et 3MF) pour un rendu imprimé identique."""
+    out = []
+    for f in feats:
+        g = f.geom.simplify(SIMPLIFY_2D_MM, preserve_topology=True)
+        if not g.is_empty:
+            out.append(Feature(g, f.props))
+    return out
 
 
 def union_of(features: Iterable[Feature]) -> BaseGeometry:

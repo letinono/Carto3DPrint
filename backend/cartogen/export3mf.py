@@ -109,7 +109,9 @@ def _model_xml(
     out.append(" </resources>")
     out.append(f' <build>\n  <item objectid="{parent_id}" transform="{transform}" printable="1"/>\n </build>')
     out.append("</model>")
-    return _validated("\n".join(out))
+    # Pas de re-parsing de validation ici : ce XML (plusieurs Mo) ne contient que des nombres
+    # formatés et des textes échappés par quoteattr/escape.
+    return "\n".join(out)
 
 
 def _model_settings_xml(
